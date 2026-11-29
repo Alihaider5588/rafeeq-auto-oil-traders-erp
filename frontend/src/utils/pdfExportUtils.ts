@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Customer, Supplier, Product, Sale } from '../types';
+import { getPrintFieldVisibility, PrintFieldMap } from './printFieldConfig';
 
 // Company Details Constants
 export const COMPANY_HEADER = {
@@ -478,20 +479,22 @@ export const exportSingleLedgerStatementPDF = (
   partyPhone: string,
   partyAddress: string,
   entries: any[],
-  currentBalance: number
+  currentBalance: number,
+  visibleFields?: PrintFieldMap
 ) => {
   if (!entries || entries.length === 0) {
     alert('Koi ledger entry mojood nahi hai download karne ke liye.');
     return;
   }
 
+  const f = visibleFields || getPrintFieldVisibility('LEDGER_STATEMENT');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const title = partyType === 'CUSTOMER' 
     ? 'Customer Account Ledger Statement' 
     : partyType === 'SUPPLIER' 
       ? 'Supplier Account Ledger Statement' 
       : 'Dual Partner Mutual Account Statement';
-  drawCompanyBanner(doc, title, `Party: ${partyName} | Current Balance: Rs. ${Math.round(currentBalance).toLocaleString()}`);
+  drawCompanyBanner(doc, title, f.statementBadge !== false ? `Party: ${partyName} | Current Balance: Rs. ${Math.round(currentBalance).toLocaleString()}` : undefined);
 
   const pageWidth = doc.internal.pageSize.getWidth();
   let yPos = 32;
@@ -507,13 +510,31 @@ export const exportSingleLedgerStatementPDF = (
   doc.setTextColor(15, 23, 42);
   doc.text(`Party Name: ${partyName}`, 18, yPos + 6);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Phone: ${partyPhone || '---'}  |  Address/Area: ${partyAddress || '---'}`, 18, yPos + 12);
+  const contactParts: string[] = [];
+  if (f.partyPhone !== false) contactParts.push(`Phone: ${partyPhone || '---'}`);
+  if (f.partyAddress !== false) contactParts.push(`Address/Area: ${partyAddress || '---'}`);
+  if (contactParts.length > 0) {
+    doc.text(contactParts.join('  |  '), 18, yPos + 12);
+  }
 
-  doc.setFont('helvetica', 'bold');
-  doc.text(`Current Outstanding: Rs. ${Math.round(currentBalance).toLocaleString()}`, pageWidth - 18, yPos + 10, { align: 'right' });
+  if (f.summaryBox !== false) {
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Current Outstanding: Rs. ${Math.round(currentBalance).toLocaleString()}`, pageWidth - 18, yPos + 10, { align: 'right' });
+  }
 
   let totalDebit = 0;
   let totalCredit = 0;
+
+  // Build dynamic columns based on visibility
+  const cols: { key: string; header: string; style?: any }[] = [
+    { key: 'idx', header: '#', style: { cellWidth: 8, halign: 'center' } },
+  ];
+  if (f.colDate !== false) cols.push({ key: 'date', header: 'Date & Time', style: { cellWidth: 28 } });
+  if (f.colType !== false) cols.push({ key: 'type', header: 'Type', style: { cellWidth: 24, fontStyle: 'bold' } });
+  if (f.colDescription !== false) cols.push({ key: 'desc', header: 'Description / Details', style: { cellWidth: 60 } });
+  if (f.colDebit !== false) cols.push({ key: 'debit', header: 'Debit (Lena / Dr)', style: { halign: 'right', textColor: [220, 38, 38] } });
+  if (f.colCredit !== false) cols.push({ key: 'credit', header: 'Credit (Dena / Cr)', style: { halign: 'right', textColor: [5, 150, 105] } });
+  if (f.colBalance !== false) cols.push({ key: 'bal', header: 'Balance (Baqaya)', style: { halign: 'right', fontStyle: 'bold' } });
 
   const tableData = entries.map((e, idx) => {
     const dr = Number(e.debit || 0);
@@ -521,43 +542,48 @@ export const exportSingleLedgerStatementPDF = (
     totalDebit += dr;
     totalCredit += cr;
 
-    return [
-      idx + 1,
-      new Date(e.date).toLocaleDateString('en-GB') + ' ' + new Date(e.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      e.transactionType || 'ENTRY',
-      e.description || e.notes || '---',
-      dr > 0 ? `Rs. ${dr.toLocaleString()}` : '---',
-      cr > 0 ? `Rs. ${cr.toLocaleString()}` : '---',
-      `Rs. ${Number(e.runningBalance || 0).toLocaleString()}`,
-    ];
+    return cols.map((c) => {
+      switch (c.key) {
+        case 'idx': return idx + 1;
+        case 'date': return new Date(e.date).toLocaleDateString('en-GB') + ' ' + new Date(e.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        case 'type': return e.transactionType || 'ENTRY';
+        case 'desc': return e.description || e.notes || '---';
+        case 'debit': return dr > 0 ? `Rs. ${dr.toLocaleString()}` : '---';
+        case 'credit': return cr > 0 ? `Rs. ${cr.toLocaleString()}` : '---';
+        case 'bal': return `Rs. ${Number(e.runningBalance || 0).toLocaleString()}`;
+        default: return '';
+      }
+    });
   });
 
-  tableData.push([
-    '',
-    'TOTAL',
-    '',
-    `${entries.length} Ledger Transactions`,
-    `Rs. ${Math.round(totalDebit).toLocaleString()}`,
-    `Rs. ${Math.round(totalCredit).toLocaleString()}`,
-    `Rs. ${Math.round(currentBalance).toLocaleString()}`,
-  ]);
+  tableData.push(
+    cols.map((c) => {
+      switch (c.key) {
+        case 'idx': return '';
+        case 'date': return 'TOTAL';
+        case 'type': return '';
+        case 'desc': return `${entries.length} Ledger Transactions`;
+        case 'debit': return `Rs. ${Math.round(totalDebit).toLocaleString()}`;
+        case 'credit': return `Rs. ${Math.round(totalCredit).toLocaleString()}`;
+        case 'bal': return `Rs. ${Math.round(currentBalance).toLocaleString()}`;
+        default: return '';
+      }
+    })
+  );
+
+  const columnStyles: Record<number, any> = {};
+  cols.forEach((c, i) => {
+    if (c.style) columnStyles[i] = c.style;
+  });
 
   autoTable(doc, {
     startY: yPos + 20,
-    head: [['#', 'Date & Time', 'Type', 'Description / Details', 'Debit (Lena / Dr)', 'Credit (Dena / Cr)', 'Balance (Baqaya)']],
+    head: [cols.map((c) => c.header)],
     body: tableData,
     theme: 'grid',
     headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.5 },
     styles: { fontSize: 7, cellPadding: 2, font: 'helvetica' },
-    columnStyles: {
-      0: { cellWidth: 8, halign: 'center' },
-      1: { cellWidth: 28 },
-      2: { cellWidth: 24, fontStyle: 'bold' },
-      3: { cellWidth: 60 },
-      4: { halign: 'right', textColor: [220, 38, 38] },
-      5: { halign: 'right', textColor: [5, 150, 105] },
-      6: { halign: 'right', fontStyle: 'bold' },
-    },
+    columnStyles,
     didParseCell: (data) => {
       if (data.row.index === tableData.length - 1) {
         data.cell.styles.fontStyle = 'bold';
@@ -566,7 +592,9 @@ export const exportSingleLedgerStatementPDF = (
     },
   });
 
-  drawFooter(doc);
+  if (f.bottomNotice !== false) {
+    drawFooter(doc);
+  }
   doc.save(`${partyName.replace(/\s+/g, '_')}_Ledger_${new Date().toISOString().slice(0, 10)}.pdf`);
 };
 

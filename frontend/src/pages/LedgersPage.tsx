@@ -35,6 +35,8 @@ import { useAuth } from '../context/AuthContext';
 import { exportConsolidatedAllPartyBalancesPDF, exportSingleLedgerStatementPDF } from '../utils/pdfExportUtils';
 import { playPrintSound } from '../utils/soundEffects';
 import { printReceiptElement } from '../utils/printReceiptHelper';
+import { usePrintFieldVisibility } from '../utils/printFieldConfig';
+import { PrintFieldCustomizer } from '../components/PrintFieldCustomizer';
 
 /**
  * Standard Pakistan Standard Time (PKT, UTC+5) formatters
@@ -121,6 +123,18 @@ export const LedgersPage: React.FC = () => {
   const [entitySummary, setEntitySummary] = useState<any>(null);
   const [dualLedgerData, setDualLedgerData] = useState<any>(null);
   const [settings, setSettings] = useState<any>(null);
+  const {
+    fields: ledgerReceiptFields,
+    toggleField: toggleLedgerReceiptField,
+    setAllFields: setAllLedgerReceiptFields,
+    resetFields: resetLedgerReceiptFields,
+  } = usePrintFieldVisibility('LEDGER_RECEIPT', settings);
+  const {
+    fields: ledgerStatementFields,
+    toggleField: toggleLedgerStatementField,
+    setAllFields: setAllLedgerStatementFields,
+    resetFields: resetLedgerStatementFields,
+  } = usePrintFieldVisibility('LEDGER_STATEMENT', settings);
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -575,7 +589,7 @@ export const LedgersPage: React.FC = () => {
         : entitySummary?.netMutualBalance || 0
     );
 
-    exportSingleLedgerStatementPDF(partyName, partyType, phone, address, filteredLedgerEntries, curBal);
+    exportSingleLedgerStatementPDF(partyName, partyType, phone, address, filteredLedgerEntries, curBal, ledgerStatementFields);
   };
 
   const handleViewEntryDetail = async (entry: any) => {
@@ -3405,6 +3419,14 @@ export const LedgersPage: React.FC = () => {
 
             {/* Scrollable Printable Sheet */}
             <div style={{ padding: '24px', overflowY: 'auto' }}>
+              <PrintFieldCustomizer
+                docType="LEDGER_STATEMENT"
+                fields={ledgerStatementFields}
+                onToggle={toggleLedgerStatementField}
+                onSetAll={setAllLedgerStatementFields}
+                onReset={resetLedgerStatementFields}
+                title="Customize Statement Fields (اسٹیٹمنٹ پر 1-1 چیز منتخب کریں)"
+              />
               <div className="printable-area a4-report" style={{
                 backgroundColor: '#ffffff',
                 color: '#000000',
@@ -3422,51 +3444,55 @@ export const LedgersPage: React.FC = () => {
                   alignItems: 'flex-start'
                 }}>
                   <div>
-                    {settings?.showCompanyNameOnPrint && (
+                    {ledgerStatementFields.companyName !== false && (
                       <h1 style={{ fontSize: '20px', fontWeight: 900, margin: 0, letterSpacing: '0.5px' }}>
                         {settings?.companyName || 'RAFIQ AUTO & OIL TRADERS'}
                       </h1>
                     )}
-                    {settings?.showUrduNameOnPrint !== false && (
+                    {ledgerStatementFields.urduName !== false && (
                       <div style={{ fontSize: '15px', fontWeight: 800, margin: '2px 0' }}>
                         {settings?.urduCompanyName || 'رفیق آٹو اینڈ آئل ٹریڈرز'}
                       </div>
                     )}
-                    {settings?.customReceiptHeader && (
+                    {ledgerStatementFields.customHeader !== false && settings?.customReceiptHeader && (
                       <div style={{ fontSize: '12px', fontWeight: 600, margin: '2px 0', color: '#1e293b' }}>
                         {settings.customReceiptHeader}
                       </div>
                     )}
-                    <div style={{ fontSize: '11px', color: '#333333' }}>
-                      {settings?.showAddressOnPrint !== false && (settings?.address || '54-Stop Near MCB Bank, Dipalpur Road, Okara')}
-                      {settings?.showAddressOnPrint !== false && settings?.showPhoneOnPrint !== false && ' | '}
-                      {settings?.showPhoneOnPrint !== false && `Ph: ${settings?.phone || '0306-9258573, 0327-7497457'}`}
-                    </div>
+                    {(ledgerStatementFields.address !== false || ledgerStatementFields.phone !== false) && (
+                      <div style={{ fontSize: '11px', color: '#333333' }}>
+                        {ledgerStatementFields.address !== false && (settings?.address || '54-Stop Near MCB Bank, Dipalpur Road, Okara')}
+                        {ledgerStatementFields.address !== false && ledgerStatementFields.phone !== false && ' | '}
+                        {ledgerStatementFields.phone !== false && `Ph: ${settings?.phone || '0306-9258573, 0327-7497457'}`}
+                      </div>
+                    )}
                   </div>
 
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{
-                      display: 'inline-block',
-                      backgroundColor: '#000000',
-                      color: '#ffffff',
-                      padding: '4px 12px',
-                      fontWeight: 900,
-                      fontSize: '11px',
-                      borderRadius: '4px',
-                      letterSpacing: '1px'
-                    }}>
-                      {activeTab === 'DUAL_PARTNERS' ? 'MUTUAL CLEARANCE STATEMENT' : 'ACCOUNT STATEMENT'}
+                  {ledgerStatementFields.statementBadge !== false && (
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{
+                        display: 'inline-block',
+                        backgroundColor: '#000000',
+                        color: '#ffffff',
+                        padding: '4px 12px',
+                        fontWeight: 900,
+                        fontSize: '11px',
+                        borderRadius: '4px',
+                        letterSpacing: '1px'
+                      }}>
+                        {activeTab === 'DUAL_PARTNERS' ? 'MUTUAL CLEARANCE STATEMENT' : 'ACCOUNT STATEMENT'}
+                      </div>
+                      <div style={{ fontSize: '10px', marginTop: '4px', color: '#555555' }}>
+                        Date: {formatPakistanDateTime(new Date())}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '10px', marginTop: '4px', color: '#555555' }}>
-                      Date: {formatPakistanDateTime(new Date())}
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Account Details Box */}
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: activeTab === 'DUAL_PARTNERS' ? '1.1fr 1fr' : '1.2fr 1fr',
+                  gridTemplateColumns: ledgerStatementFields.summaryBox !== false ? (activeTab === 'DUAL_PARTNERS' ? '1.1fr 1fr' : '1.2fr 1fr') : '1fr',
                   gap: '14px',
                   border: '1px solid #000000',
                   padding: '12px 14px',
@@ -3481,17 +3507,24 @@ export const LedgersPage: React.FC = () => {
                     <div style={{ fontSize: '15px', fontWeight: 900, color: '#000' }}>
                       {activeTab === 'CUSTOMERS' ? selectedCustomer?.shopName : activeTab === 'SUPPLIERS' ? selectedSupplier?.companyName : selectedDualPartner?.name}
                     </div>
-                    <div style={{ fontSize: '11px', marginTop: '2px' }}>
-                      Owner / Contact: <b>{activeTab === 'CUSTOMERS' ? selectedCustomer?.ownerName : activeTab === 'SUPPLIERS' ? selectedSupplier?.contactPerson : selectedDualPartner?.ownerName}</b>
-                    </div>
-                    <div style={{ fontSize: '11px' }}>
-                      Phone: <b>{activeTab === 'CUSTOMERS' ? selectedCustomer?.phone : activeTab === 'SUPPLIERS' ? selectedSupplier?.phone : selectedDualPartner?.phone}</b>
-                    </div>
-                    <div style={{ fontSize: '11px' }}>
-                      Address: {activeTab === 'CUSTOMERS' ? (selectedCustomer?.area || selectedCustomer?.address || 'Okara Local') : activeTab === 'SUPPLIERS' ? (selectedSupplier?.address || 'N/A') : (selectedDualPartner?.address || 'Okara')}
-                    </div>
+                    {ledgerStatementFields.partyOwner !== false && (
+                      <div style={{ fontSize: '11px', marginTop: '2px' }}>
+                        Owner / Contact: <b>{activeTab === 'CUSTOMERS' ? selectedCustomer?.ownerName : activeTab === 'SUPPLIERS' ? selectedSupplier?.contactPerson : selectedDualPartner?.ownerName}</b>
+                      </div>
+                    )}
+                    {ledgerStatementFields.partyPhone !== false && (
+                      <div style={{ fontSize: '11px' }}>
+                        Phone: <b>{activeTab === 'CUSTOMERS' ? selectedCustomer?.phone : activeTab === 'SUPPLIERS' ? selectedSupplier?.phone : selectedDualPartner?.phone}</b>
+                      </div>
+                    )}
+                    {ledgerStatementFields.partyAddress !== false && (
+                      <div style={{ fontSize: '11px' }}>
+                        Address: {activeTab === 'CUSTOMERS' ? (selectedCustomer?.area || selectedCustomer?.address || 'Okara Local') : activeTab === 'SUPPLIERS' ? (selectedSupplier?.address || 'N/A') : (selectedDualPartner?.address || 'Okara')}
+                      </div>
+                    )}
                   </div>
 
+                  {ledgerStatementFields.summaryBox !== false && (
                   <div style={{ borderLeft: '1px solid #ccc', paddingLeft: '14px' }}>
                     {activeTab === 'DUAL_PARTNERS' ? (
                       <div>
@@ -3553,67 +3586,78 @@ export const LedgersPage: React.FC = () => {
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
 
                 {/* Ledger Transactions Table */}
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px', marginBottom: '20px' }}>
                   <thead>
                     <tr style={{ backgroundColor: '#000000', color: '#ffffff' }}>
-                      <th style={{ padding: '5px 6px', textAlign: 'left' }}>DATE</th>
+                      {ledgerStatementFields.colDate !== false && <th style={{ padding: '5px 6px', textAlign: 'left' }}>DATE</th>}
                       {activeTab === 'DUAL_PARTNERS' && <th style={{ padding: '5px 6px', textAlign: 'left' }}>ACCOUNT</th>}
-                      <th style={{ padding: '5px 6px', textAlign: 'left' }}>TYPE</th>
-                      <th style={{ padding: '5px 6px', textAlign: 'left' }}>REF #</th>
-                      <th style={{ padding: '5px 6px', textAlign: 'left' }}>DESCRIPTION</th>
-                      <th style={{ padding: '5px 6px', textAlign: 'right' }}>DEBIT (Rs.)</th>
-                      <th style={{ padding: '5px 6px', textAlign: 'right' }}>CREDIT (Rs.)</th>
-                      <th style={{ padding: '5px 6px', textAlign: 'right' }}>BALANCE</th>
+                      {ledgerStatementFields.colType !== false && <th style={{ padding: '5px 6px', textAlign: 'left' }}>TYPE</th>}
+                      {ledgerStatementFields.colRef !== false && <th style={{ padding: '5px 6px', textAlign: 'left' }}>REF #</th>}
+                      {ledgerStatementFields.colDescription !== false && <th style={{ padding: '5px 6px', textAlign: 'left' }}>DESCRIPTION</th>}
+                      {ledgerStatementFields.colDebit !== false && <th style={{ padding: '5px 6px', textAlign: 'right' }}>DEBIT (Rs.)</th>}
+                      {ledgerStatementFields.colCredit !== false && <th style={{ padding: '5px 6px', textAlign: 'right' }}>CREDIT (Rs.)</th>}
+                      {ledgerStatementFields.colBalance !== false && <th style={{ padding: '5px 6px', textAlign: 'right' }}>BALANCE</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {ledgerEntries.map((e, idx) => (
                       <tr key={e.id} style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: idx % 2 === 0 ? '#ffffff' : '#f9fafb' }}>
-                        <td style={{ padding: '5px 6px' }}>{formatPakistanDateTime(e.date)}</td>
+                        {ledgerStatementFields.colDate !== false && <td style={{ padding: '5px 6px' }}>{formatPakistanDateTime(e.date)}</td>}
                         {activeTab === 'DUAL_PARTNERS' && (
                           <td style={{ padding: '5px 6px', fontWeight: 700 }}>
                             {e.source === 'CUSTOMER_ACCOUNT' ? 'Sale (گاہک)' : 'Purchase (سپلائر)'}
                           </td>
                         )}
-                        <td style={{ padding: '5px 6px', fontWeight: 700 }}>{e.type || e.transactionType}</td>
-                        <td style={{ padding: '5px 6px', fontFamily: 'monospace' }}>{e.referenceId || '-'}</td>
-                        <td style={{ padding: '5px 6px' }}>{e.description}</td>
-                        <td style={{ padding: '5px 6px', textAlign: 'right', fontWeight: Number(e.debit) > 0 ? 700 : 400 }}>
-                          {Number(e.debit) > 0 ? Number(e.debit).toLocaleString() : '-'}
-                        </td>
-                        <td style={{ padding: '5px 6px', textAlign: 'right', fontWeight: Number(e.credit) > 0 ? 700 : 400, color: Number(e.credit) > 0 ? '#059669' : '#000' }}>
-                          {Number(e.credit) > 0 ? Number(e.credit).toLocaleString() : '-'}
-                        </td>
-                        <td style={{ padding: '5px 6px', textAlign: 'right', fontWeight: 900 }}>
-                          Rs. {Number(e.runningBalance).toLocaleString()}
-                        </td>
+                        {ledgerStatementFields.colType !== false && <td style={{ padding: '5px 6px', fontWeight: 700 }}>{e.type || e.transactionType}</td>}
+                        {ledgerStatementFields.colRef !== false && <td style={{ padding: '5px 6px', fontFamily: 'monospace' }}>{e.referenceId || '-'}</td>}
+                        {ledgerStatementFields.colDescription !== false && <td style={{ padding: '5px 6px' }}>{e.description}</td>}
+                        {ledgerStatementFields.colDebit !== false && (
+                          <td style={{ padding: '5px 6px', textAlign: 'right', fontWeight: Number(e.debit) > 0 ? 700 : 400 }}>
+                            {Number(e.debit) > 0 ? Number(e.debit).toLocaleString() : '-'}
+                          </td>
+                        )}
+                        {ledgerStatementFields.colCredit !== false && (
+                          <td style={{ padding: '5px 6px', textAlign: 'right', fontWeight: Number(e.credit) > 0 ? 700 : 400, color: Number(e.credit) > 0 ? '#059669' : '#000' }}>
+                            {Number(e.credit) > 0 ? Number(e.credit).toLocaleString() : '-'}
+                          </td>
+                        )}
+                        {ledgerStatementFields.colBalance !== false && (
+                          <td style={{ padding: '5px 6px', textAlign: 'right', fontWeight: 900 }}>
+                            Rs. {Number(e.runningBalance).toLocaleString()}
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
                 </table>
 
                 {/* Signatures & Verification */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px', marginTop: '30px', paddingTop: '16px', borderTop: '1px dashed #000000', fontSize: '10px', textAlign: 'center' }}>
-                  <div>
-                    <div style={{ borderBottom: '1px solid #000', height: '22px' }}></div>
-                    <div style={{ marginTop: '5px', fontWeight: 700 }}>Prepared By (Accounts)</div>
+                {ledgerStatementFields.signatures !== false && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px', marginTop: '30px', paddingTop: '16px', borderTop: '1px dashed #000000', fontSize: '10px', textAlign: 'center' }}>
+                    <div>
+                      <div style={{ borderBottom: '1px solid #000', height: '22px' }}></div>
+                      <div style={{ marginTop: '5px', fontWeight: 700 }}>Prepared By (Accounts)</div>
+                    </div>
+                    <div>
+                      <div style={{ borderBottom: '1px solid #000', height: '22px' }}></div>
+                      <div style={{ marginTop: '5px', fontWeight: 700 }}>Proprietor (M. Shafiq) Stamp</div>
+                    </div>
+                    <div>
+                      <div style={{ borderBottom: '1px solid #000', height: '22px' }}></div>
+                      <div style={{ marginTop: '5px', fontWeight: 700 }}>Partner Confirmation</div>
+                    </div>
                   </div>
-                  <div>
-                    <div style={{ borderBottom: '1px solid #000', height: '22px' }}></div>
-                    <div style={{ marginTop: '5px', fontWeight: 700 }}>Proprietor (M. Shafiq) Stamp</div>
-                  </div>
-                  <div>
-                    <div style={{ borderBottom: '1px solid #000', height: '22px' }}></div>
-                    <div style={{ marginTop: '5px', fontWeight: 700 }}>Partner Confirmation</div>
-                  </div>
-                </div>
+                )}
 
-                <div style={{ textAlign: 'center', fontSize: '8px', color: '#666', marginTop: '16px' }}>
-                  This statement was generated electronically from Rafiq Auto & Oil Traders ERP System | Okara
-                </div>
+                {ledgerStatementFields.bottomNotice !== false && (
+                  <div style={{ textAlign: 'center', fontSize: '8px', color: '#666', marginTop: '16px' }}>
+                    This statement was generated electronically from Rafiq Auto & Oil Traders ERP System | Okara
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -3719,6 +3763,14 @@ export const LedgersPage: React.FC = () => {
                   }
                 }
               `}</style>
+              <PrintFieldCustomizer
+                docType="LEDGER_RECEIPT"
+                fields={ledgerReceiptFields}
+                onToggle={toggleLedgerReceiptField}
+                onSetAll={setAllLedgerReceiptFields}
+                onReset={resetLedgerReceiptFields}
+                title="Customize Receipt Fields (رسید پر 1-1 چیز منتخب کریں)"
+              />
               <div id="ledger-80mm-receipt" className="printable-area thermal-receipt" style={{
                 width: '100%',
                 maxWidth: '380px',
@@ -3734,78 +3786,90 @@ export const LedgersPage: React.FC = () => {
               }}>
                 {/* Header */}
                 <div style={{ textAlign: 'center', borderBottom: '1px dashed #000000', paddingBottom: '10px', marginBottom: '10px' }}>
-                  {settings?.showCompanyNameOnPrint && (
+                  {ledgerReceiptFields.companyName !== false && (
                     <div style={{ fontSize: '15px', fontWeight: 900, letterSpacing: '0.5px', textTransform: 'uppercase' }}>
                       {settings?.companyName || 'RAFIQ AUTO & OIL TRADERS'}
                     </div>
                   )}
-                  {settings?.showUrduNameOnPrint !== false && (
+                  {ledgerReceiptFields.urduName !== false && (
                     <div style={{ fontSize: '13px', fontWeight: 700, margin: '2px 0' }}>
                       {settings?.urduCompanyName || 'رفیق آٹو اینڈ آئل ٹریڈرز'}
                     </div>
                   )}
-                  {settings?.customReceiptHeader && (
+                  {ledgerReceiptFields.customHeader !== false && settings?.customReceiptHeader && (
                     <div style={{ fontSize: '11px', fontWeight: 600, margin: '2px 0', color: '#1e293b' }}>
                       {settings.customReceiptHeader}
                     </div>
                   )}
-                  {settings?.showAddressOnPrint !== false && (
+                  {ledgerReceiptFields.address !== false && (
                     <div style={{ fontSize: '10px', margin: '2px 0' }}>
                       {settings?.address || '54-Stop Near MCB Bank, Dipalpur Road, Okara'}
                     </div>
                   )}
-                  {settings?.showPhoneOnPrint !== false && (
+                  {ledgerReceiptFields.phone !== false && (
                     <div style={{ fontSize: '10px' }}>
                       Ph: {settings?.phone || '0306-9258573 | 0327-7497457'}
                     </div>
                   )}
-                  <div style={{
-                    marginTop: '8px',
-                    display: 'inline-block',
-                    padding: '3px 12px',
-                    border: '1.5px solid #000',
-                    borderRadius: '4px',
-                    fontWeight: 900,
-                    fontSize: '11px',
-                    backgroundColor: '#f1f5f9'
-                  }}>
-                    {paymentReceiptData.voucherType === 'CONTRA_VOUCHER'
-                      ? '🤝 CONTRA OFFSET / آپسی کٹائی واؤچر'
-                      : paymentReceiptData.direction === 'IN'
-                      ? '💵 80mm POS CASH RECEIPT / وصولی انوائس رسید'
-                      : '💸 80mm POS PAYMENT VOUCHER / ادائیگی انوائس واؤچر'}
-                  </div>
+                  {ledgerReceiptFields.voucherBadge !== false && (
+                    <div style={{
+                      marginTop: '8px',
+                      display: 'inline-block',
+                      padding: '3px 12px',
+                      border: '1.5px solid #000',
+                      borderRadius: '4px',
+                      fontWeight: 900,
+                      fontSize: '11px',
+                      backgroundColor: '#f1f5f9'
+                    }}>
+                      {paymentReceiptData.voucherType === 'CONTRA_VOUCHER'
+                        ? '🤝 CONTRA OFFSET / آپسی کٹائی واؤچر'
+                        : paymentReceiptData.direction === 'IN'
+                        ? '💵 80mm POS CASH RECEIPT / وصولی انوائس رسید'
+                        : '💸 80mm POS PAYMENT VOUCHER / ادائیگی انوائس واؤچر'}
+                    </div>
+                  )}
                 </div>
 
                 {/* Receipt Metadata */}
                 <div style={{ borderBottom: '1px dashed #000000', paddingBottom: '8px', marginBottom: '8px', fontSize: '11px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span><b>INV / REC #:</b> {paymentReceiptData.invoiceNumber || paymentReceiptData.receiptNumber || '-'}</span>
-                    <span>
-                      <b>DATE:</b> {formatPakistanDateTime(paymentReceiptData.paymentDate)}
-                    </span>
-                  </div>
-                  {paymentReceiptData.invoiceNumber && paymentReceiptData.invoiceNumber !== paymentReceiptData.receiptNumber && (
+                  {(ledgerReceiptFields.receiptNumber !== false || ledgerReceiptFields.dateTime !== false) && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      {ledgerReceiptFields.receiptNumber !== false ? (
+                        <span><b>INV / REC #:</b> {paymentReceiptData.invoiceNumber || paymentReceiptData.receiptNumber || '-'}</span>
+                      ) : <span />}
+                      {ledgerReceiptFields.dateTime !== false && (
+                        <span>
+                          <b>DATE:</b> {formatPakistanDateTime(paymentReceiptData.paymentDate)}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {ledgerReceiptFields.billRef !== false && paymentReceiptData.invoiceNumber && paymentReceiptData.invoiceNumber !== paymentReceiptData.receiptNumber && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px', color: '#0369a1', fontWeight: 800 }}>
                       <span><b>BILL / INV REF:</b> {paymentReceiptData.invoiceNumber}</span>
                       <span><b>VOUCHER #:</b> {paymentReceiptData.receiptNumber}</span>
                     </div>
                   )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
-                    <span><b>PARTY:</b> {paymentReceiptData.partyName || '-'}</span>
-                    <span><b>TYPE:</b> {paymentReceiptData.isDualPartner ? 'مشترکہ کھاتہ' : (paymentReceiptData.partyType === 'CUSTOMER' ? 'گاہک' : 'سپلائر')}</span>
-                  </div>
-                  {paymentReceiptData.contactPerson && (
+                  {(ledgerReceiptFields.partyName !== false || ledgerReceiptFields.partyType !== false) && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
+                      {ledgerReceiptFields.partyName !== false ? <span><b>PARTY:</b> {paymentReceiptData.partyName || '-'}</span> : <span />}
+                      {ledgerReceiptFields.partyType !== false && <span><b>TYPE:</b> {paymentReceiptData.isDualPartner ? 'مشترکہ کھاتہ' : (paymentReceiptData.partyType === 'CUSTOMER' ? 'گاہک' : 'سپلائر')}</span>}
+                    </div>
+                  )}
+                  {ledgerReceiptFields.ownerAndPhone !== false && paymentReceiptData.contactPerson && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
                       <span><b>OWNER:</b> {paymentReceiptData.contactPerson}</span>
                       <span><b>PH:</b> {paymentReceiptData.phone || '-'}</span>
                     </div>
                   )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
-                    <span><b>MODE:</b> {paymentReceiptData.paymentMethod || 'CASH'}</span>
-                    <span><b>CHANNEL:</b> {paymentReceiptData.channel === 'VAN' ? '🚐 وین سپلائی وصولی' : '🏪 دکان کاؤنٹر'}</span>
-                  </div>
-                  {paymentReceiptData.reference && paymentReceiptData.reference !== '-' && (
+                  {(ledgerReceiptFields.paymentMode !== false || ledgerReceiptFields.channel !== false) && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
+                      {ledgerReceiptFields.paymentMode !== false ? <span><b>MODE:</b> {paymentReceiptData.paymentMethod || 'CASH'}</span> : <span />}
+                      {ledgerReceiptFields.channel !== false && <span><b>CHANNEL:</b> {paymentReceiptData.channel === 'VAN' ? '🚐 وین سپلائی وصولی' : '🏪 دکان کاؤنٹر'}</span>}
+                    </div>
+                  )}
+                  {ledgerReceiptFields.reference !== false && paymentReceiptData.reference && paymentReceiptData.reference !== '-' && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
                       <span><b>REF:</b> {paymentReceiptData.reference}</span>
                     </div>
@@ -3864,72 +3928,78 @@ export const LedgersPage: React.FC = () => {
                   ) : (
                     <div>
                       {/* Previous Due / Balance */}
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        padding: '4px 0',
-                        fontSize: '12px',
-                        borderBottom: '1px dotted #94a3b8'
-                      }}>
-                        <span>سابقہ بقایا رقم (Previous Due):</span>
-                        <b>Rs. {Number(paymentReceiptData.previousBalance || 0).toLocaleString()}</b>
-                      </div>
+                      {ledgerReceiptFields.previousBalance !== false && (
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          padding: '4px 0',
+                          fontSize: '12px',
+                          borderBottom: '1px dotted #94a3b8'
+                        }}>
+                          <span>سابقہ بقایا رقم (Previous Due):</span>
+                          <b>Rs. {Number(paymentReceiptData.previousBalance || 0).toLocaleString()}</b>
+                        </div>
+                      )}
 
                       {/* Paid / Received Amount */}
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '7px 8px',
-                        margin: '7px 0',
-                        backgroundColor: paymentReceiptData.direction === 'IN' ? '#ecfdf5' : '#fef2f2',
-                        border: paymentReceiptData.direction === 'IN' ? '1.5px solid #059669' : '1.5px solid #dc2626',
-                        borderRadius: '6px',
-                        fontWeight: 900,
-                        fontSize: '13px'
-                      }}>
-                        <span>
-                          {paymentReceiptData.direction === 'IN' ? 'وصول شدہ رقم (Received Amount):' : 'ادا شدہ رقم (Paid Amount):'}
-                        </span>
-                        <span style={{
-                          color: paymentReceiptData.direction === 'IN' ? '#047857' : '#b91c1c',
-                          fontSize: '14px'
+                      {ledgerReceiptFields.paidAmount !== false && (
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '7px 8px',
+                          margin: '7px 0',
+                          backgroundColor: paymentReceiptData.direction === 'IN' ? '#ecfdf5' : '#fef2f2',
+                          border: paymentReceiptData.direction === 'IN' ? '1.5px solid #059669' : '1.5px solid #dc2626',
+                          borderRadius: '6px',
+                          fontWeight: 900,
+                          fontSize: '13px'
                         }}>
-                          Rs. {Number(paymentReceiptData.paidAmount || 0).toLocaleString()}
-                        </span>
-                      </div>
+                          <span>
+                            {paymentReceiptData.direction === 'IN' ? 'وصول شدہ رقم (Received Amount):' : 'ادا شدہ رقم (Paid Amount):'}
+                          </span>
+                          <span style={{
+                            color: paymentReceiptData.direction === 'IN' ? '#047857' : '#b91c1c',
+                            fontSize: '14px'
+                          }}>
+                            Rs. {Number(paymentReceiptData.paidAmount || 0).toLocaleString()}
+                          </span>
+                        </div>
+                      )}
 
                       {/* Remaining Balance / Net Due */}
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '8px 10px',
-                        backgroundColor: Number(paymentReceiptData.remainingBalance || 0) > 0 ? '#fffbeb' : '#f8fafc',
-                        border: '2px solid #000000',
-                        borderRadius: '6px',
-                        fontWeight: 900,
-                        fontSize: '13px',
-                        marginTop: '6px'
-                      }}>
-                        <span>
-                          {paymentReceiptData.partyType === 'SUPPLIER'
-                            ? 'باقی واجب الادا (Payable Balance):'
-                            : 'خالص باقی ادھار (Remaining Due):'}
-                        </span>
-                        <span style={{
-                          color: Number(paymentReceiptData.remainingBalance || 0) > 0 ? '#b45309' : '#059669',
-                          fontSize: '15px'
+                      {ledgerReceiptFields.remainingBalance !== false && (
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '8px 10px',
+                          backgroundColor: Number(paymentReceiptData.remainingBalance || 0) > 0 ? '#fffbeb' : '#f8fafc',
+                          border: '2px solid #000000',
+                          borderRadius: '6px',
+                          fontWeight: 900,
+                          fontSize: '13px',
+                          marginTop: '6px'
                         }}>
-                          Rs. {Number(paymentReceiptData.remainingBalance || 0).toLocaleString()}
-                        </span>
-                      </div>
+                          <span>
+                            {paymentReceiptData.partyType === 'SUPPLIER'
+                              ? 'باقی واجب الادا (Payable Balance):'
+                              : 'خالص باقی ادھار (Remaining Due):'}
+                          </span>
+                          <span style={{
+                            color: Number(paymentReceiptData.remainingBalance || 0) > 0 ? '#b45309' : '#059669',
+                            fontSize: '15px'
+                          }}>
+                            Rs. {Number(paymentReceiptData.remainingBalance || 0).toLocaleString()}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
 
                 {/* Narration / Notes */}
-                {paymentReceiptData.notes && (
+                {ledgerReceiptFields.notes !== false && paymentReceiptData.notes && (
                   <div style={{
                     borderTop: '1px dashed #000000',
                     paddingTop: '6px',
@@ -3941,59 +4011,67 @@ export const LedgersPage: React.FC = () => {
                 )}
 
                 {/* Operator info */}
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: '9px',
-                  color: '#475569',
-                  borderTop: '1px dotted #cbd5e1',
-                  paddingTop: '4px',
-                  marginBottom: '14px'
-                }}>
-                  <span>Recorded By: <b>{paymentReceiptData.recordedByName || 'Admin'}</b></span>
-                  <span>Rafiq Auto ERP</span>
-                </div>
+                {ledgerReceiptFields.recordedBy !== false && (
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '9px',
+                    color: '#475569',
+                    borderTop: '1px dotted #cbd5e1',
+                    paddingTop: '4px',
+                    marginBottom: '14px'
+                  }}>
+                    <span>Recorded By: <b>{paymentReceiptData.recordedByName || 'Admin'}</b></span>
+                    <span>Rafiq Auto ERP</span>
+                  </div>
+                )}
 
                 {/* Barcode / Receipt Reference */}
-                <div style={{ textAlign: 'center', marginTop: '14px', marginBottom: '4px' }}>
-                  <div style={{ letterSpacing: '4px', fontSize: '13px', fontWeight: 900, color: '#000000' }}>
-                    ||| | ||||| |||| | |||||| |||||
+                {ledgerReceiptFields.barcode !== false && (
+                  <div style={{ textAlign: 'center', marginTop: '14px', marginBottom: '4px' }}>
+                    <div style={{ letterSpacing: '4px', fontSize: '13px', fontWeight: 900, color: '#000000' }}>
+                      ||| | ||||| |||| | |||||| |||||
+                    </div>
+                    <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '1px', marginTop: '2px' }}>
+                      * {paymentReceiptData.invoiceNumber || paymentReceiptData.receiptNumber} *
+                    </div>
                   </div>
-                  <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '1px', marginTop: '2px' }}>
-                    * {paymentReceiptData.invoiceNumber || paymentReceiptData.receiptNumber} *
-                  </div>
-                </div>
+                )}
 
                 {/* Signature Lines */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: '14px',
-                  marginTop: '14px',
-                  paddingTop: '10px',
-                  borderTop: '1px dashed #000000',
-                  textAlign: 'center',
-                  fontSize: '10px'
-                }}>
-                  <div>
-                    <div style={{ borderBottom: '1px solid #000000', height: '20px' }}></div>
-                    <div style={{ marginTop: '4px', fontWeight: 700 }}>دستخط وصول کنندہ</div>
-                    <div style={{ fontSize: '8px', color: '#64748b' }}>(Receiver Sign)</div>
+                {ledgerReceiptFields.signatures !== false && (
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '14px',
+                    marginTop: '14px',
+                    paddingTop: '10px',
+                    borderTop: '1px dashed #000000',
+                    textAlign: 'center',
+                    fontSize: '10px'
+                  }}>
+                    <div>
+                      <div style={{ borderBottom: '1px solid #000000', height: '20px' }}></div>
+                      <div style={{ marginTop: '4px', fontWeight: 700 }}>دستخط وصول کنندہ</div>
+                      <div style={{ fontSize: '8px', color: '#64748b' }}>(Receiver Sign)</div>
+                    </div>
+                    <div>
+                      <div style={{ borderBottom: '1px solid #000000', height: '20px' }}></div>
+                      <div style={{ marginTop: '4px', fontWeight: 700 }}>دستخط دکاندار / کیشئر</div>
+                      <div style={{ fontSize: '8px', color: '#64748b' }}>(Store / Cashier Stamp)</div>
+                    </div>
                   </div>
-                  <div>
-                    <div style={{ borderBottom: '1px solid #000000', height: '20px' }}></div>
-                    <div style={{ marginTop: '4px', fontWeight: 700 }}>دستخط دکاندار / کیشئر</div>
-                    <div style={{ fontSize: '8px', color: '#64748b' }}>(Store / Cashier Stamp)</div>
-                  </div>
-                </div>
+                )}
 
                 {/* Bottom Notice */}
-                <div style={{ textAlign: 'center', fontSize: '9px', marginTop: '12px', color: '#334155' }}>
-                  <div>* یہ کمپیوٹرائزڈ رسید رفیق آٹو اینڈ آئل ٹریڈرز اوکاڑہ کے سسٹم سے جاری کی گئی ہے *</div>
-                  <div style={{ marginTop: '4px', fontSize: '8px', color: '#64748b' }}>
-                    Thank You For Your Business! | Rafiq Auto ERP
+                {ledgerReceiptFields.bottomNotice !== false && (
+                  <div style={{ textAlign: 'center', fontSize: '9px', marginTop: '12px', color: '#334155' }}>
+                    <div>* یہ کمپیوٹرائزڈ رسید رفیق آٹو اینڈ آئل ٹریڈرز اوکاڑہ کے سسٹم سے جاری کی گئی ہے *</div>
+                    <div style={{ marginTop: '4px', fontSize: '8px', color: '#64748b' }}>
+                      Thank You For Your Business! | Rafiq Auto ERP
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
 

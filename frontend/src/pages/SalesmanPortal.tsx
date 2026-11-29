@@ -36,6 +36,8 @@ import {
 import { playPrintSound } from '../utils/soundEffects';
 import { printReceiptElement } from '../utils/printReceiptHelper';
 import { extractJsonTag, removeJsonTag } from '../utils/tagUtils';
+import { usePrintFieldVisibility } from '../utils/printFieldConfig';
+import { PrintFieldCustomizer } from '../components/PrintFieldCustomizer';
 
 export interface PosDraftOrder {
   id: string;
@@ -146,6 +148,12 @@ export const SalesmanPortal: React.FC = () => {
   const [completedSale, setCompletedSale] = useState<any>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState<boolean>(false);
   const [settings, setSettings] = useState<any>(null);
+  const {
+    fields: posPrintFields,
+    toggleField: togglePosPrintField,
+    setAllFields: setAllPosPrintFields,
+    resetFields: resetPosPrintFields,
+  } = usePrintFieldVisibility('POS_INVOICE', settings);
 
   // Intercept Ctrl+P while receipt modal is open to ensure single-sheet thermal printing
   useEffect(() => {
@@ -4372,6 +4380,14 @@ export const SalesmanPortal: React.FC = () => {
                 }
               `}</style>
 
+              <PrintFieldCustomizer
+                docType="POS_INVOICE"
+                fields={posPrintFields}
+                onToggle={togglePosPrintField}
+                onSetAll={setAllPosPrintFields}
+                onReset={resetPosPrintFields}
+              />
+
               <div id="salesman-receipt-container" className="printable-area thermal-receipt" style={{
                 backgroundColor: '#ffffff',
                 padding: '12px',
@@ -4384,35 +4400,37 @@ export const SalesmanPortal: React.FC = () => {
               }}>
                 {/* Company Header */}
                 <div style={{ textAlign: 'center', borderBottom: '1.5px dashed #000000', margin: '0', padding: '0 0 4px 0' }}>
-                  {settings?.showCompanyNameOnPrint !== false && (
+                  {posPrintFields.companyName !== false && (
                     <h2 style={{ fontSize: '15px', fontWeight: 900, margin: '0', letterSpacing: '0.5px', textTransform: 'uppercase', lineHeight: 1.15, color: '#000000' }}>
                       {settings?.companyName || 'RAFIQ AUTO & OIL TRADERS'}
                     </h2>
                   )}
-                  {settings?.showUrduNameOnPrint !== false && (
+                  {posPrintFields.urduName !== false && (
                     <div style={{ fontSize: '13px', fontWeight: 800, margin: '1px 0', color: '#000000' }}>
                       {settings?.urduCompanyName || 'رفیق آٹو اینڈ آئل ٹریڈرز'}
                     </div>
                   )}
-                  <div style={{ fontSize: '8.5px', fontWeight: 600, color: '#1e293b', margin: '0' }}>
-                    Wholesale & Retail Engine Oil, Lubricants & Auto Parts
-                  </div>
-                  {settings?.customReceiptHeader && (
+                  {posPrintFields.businessTagline !== false && (
+                    <div style={{ fontSize: '8.5px', fontWeight: 600, color: '#1e293b', margin: '0' }}>
+                      Wholesale & Retail Engine Oil, Lubricants & Auto Parts
+                    </div>
+                  )}
+                  {posPrintFields.customHeader !== false && settings?.customReceiptHeader && (
                     <div style={{ fontSize: '9px', fontWeight: 700, margin: '1px 0', color: '#000000' }}>
                       {settings.customReceiptHeader}
                     </div>
                   )}
-                  {(settings?.proprietorNames || 'حاجی محمد رفیق / محمد شفیق') && (
+                  {posPrintFields.proprietorNames !== false && (settings?.proprietorNames || 'حاجی محمد رفیق / محمد شفیق') && (
                     <p style={{ margin: '0', fontSize: '8.5px', fontWeight: 700, color: '#000000' }}>
                       پروپرائٹر: {settings?.proprietorNames || 'حاجی محمد رفیق / محمد شفیق'}
                     </p>
                   )}
-                  {settings?.showAddressOnPrint !== false && (
+                  {posPrintFields.address !== false && (
                     <p style={{ margin: '1px 0', fontSize: '8.5px', lineHeight: 1.2, color: '#000000' }}>
                       {settings?.address || '54-Stop Near MCB Bank, Dipalpur Road, Okara'}
                     </p>
                   )}
-                  {settings?.showPhoneOnPrint !== false && (
+                  {posPrintFields.phone !== false && (
                     <p style={{ margin: '0', fontSize: '9px', fontWeight: 700, color: '#000000' }}>
                       📞 Ph / WhatsApp: {settings?.phone || '0306-9258573 | 0327-7497457'}
                     </p>
@@ -4421,30 +4439,36 @@ export const SalesmanPortal: React.FC = () => {
 
                 {/* Invoice Meta */}
                 <div style={{ borderBottom: '1px dashed #000000', paddingBottom: '6px', marginBottom: '8px', fontSize: '11px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span><b>INV #:</b> {completedSale.invoiceNumber}</span>
-                    <span><b>DATE:</b> {new Date(completedSale.saleDate || completedSale.createdAt).toLocaleDateString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
-                    <span><b>CUSTOMER:</b> {completedSale.customer?.shopName || 'Walk-in Customer'}</span>
-                    <span><b>PHONE:</b> {completedSale.customer?.phone || '-'}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
-                    {settings?.showSalesRepOnPrint !== false ? (
-                      <>
+                  {(posPrintFields.invoiceNumber !== false || posPrintFields.dateTime !== false) && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      {posPrintFields.invoiceNumber !== false ? <span><b>INV #:</b> {completedSale.invoiceNumber}</span> : <span />}
+                      {posPrintFields.dateTime !== false && <span><b>DATE:</b> {new Date(completedSale.saleDate || completedSale.createdAt).toLocaleDateString()}</span>}
+                    </div>
+                  )}
+                  {(posPrintFields.customerName !== false || posPrintFields.customerPhone !== false) && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
+                      {posPrintFields.customerName !== false ? <span><b>CUSTOMER:</b> {completedSale.customer?.shopName || 'Walk-in Customer'}</span> : <span />}
+                      {posPrintFields.customerPhone !== false && <span><b>PHONE:</b> {completedSale.customer?.phone || '-'}</span>}
+                    </div>
+                  )}
+                  {(posPrintFields.salesman !== false || posPrintFields.paymentMode !== false) && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
+                      {posPrintFields.salesman !== false ? (
                         <span><b>SALESMAN:</b> {completedSale.salesman?.fullName || 'Sales Portal'}</span>
+                      ) : <span />}
+                      {posPrintFields.paymentMode !== false && (
                         <span><b>MODE:</b> <b>{completedSale.paymentMethod === 'SPLIT' ? 'SPLIT (CASH+BANK)' : (completedSale.paymentMethod || 'CASH')}</b></span>
-                      </>
-                    ) : (
-                      <span><b>PAYMENT MODE:</b> <b>{completedSale.paymentMethod === 'SPLIT' ? 'SPLIT (CASH+BANK)' : (completedSale.paymentMethod || 'CASH')}</b></span>
-                    )}
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
-                    <span><b>TYPE:</b> <b>{completedSale.saleType === 'COUNTER' ? 'COUNTER SALE (SHOP)' : 'VAN SALE (FIELD)'}</b></span>
-                  </div>
+                      )}
+                    </div>
+                  )}
+                  {posPrintFields.saleType !== false && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
+                      <span><b>TYPE:</b> <b>{completedSale.saleType === 'COUNTER' ? 'COUNTER SALE (SHOP)' : 'VAN SALE (FIELD)'}</b></span>
+                    </div>
+                  )}
 
                   {/* Delivery Status Banner */}
-                  {(() => {
+                  {posPrintFields.deliveryBanner !== false && (() => {
                     const parsedDeliveryMeta = extractJsonTag(completedSale.notes, 'DELIVERY_META');
                     const parsedDeliveryItems = parsedDeliveryMeta?.items || [];
 
@@ -4541,8 +4565,8 @@ export const SalesmanPortal: React.FC = () => {
                       <tr style={{ borderBottom: '1px solid #000000', textAlign: 'left' }}>
                         <th style={{ paddingBottom: '4px' }}>ITEM</th>
                         <th style={{ textAlign: 'center', paddingBottom: '4px' }}>QTY</th>
-                        <th style={{ textAlign: 'right', paddingBottom: '4px' }}>RATE</th>
-                        <th style={{ textAlign: 'right', paddingBottom: '4px' }}>TOTAL</th>
+                        {posPrintFields.itemRate !== false && <th style={{ textAlign: 'right', paddingBottom: '4px' }}>RATE</th>}
+                        {posPrintFields.itemTotal !== false && <th style={{ textAlign: 'right', paddingBottom: '4px' }}>TOTAL</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -4584,33 +4608,39 @@ export const SalesmanPortal: React.FC = () => {
                               <tr style={{ verticalAlign: 'top' }}>
                                 <td style={{ paddingTop: '4px', maxWidth: '140px', wordBreak: 'break-word' }}>
                                   <b>{it.product?.name || `Item #${idx + 1}`}</b>
-                                  {itemPendQ > 0 && itemDelivQ > 0 ? (
-                                    <div style={{ fontSize: '9px', fontWeight: 700, marginTop: '2px', lineHeight: '1.2' }}>
-                                      <span style={{ color: '#15803d' }}>✓ ڈیلیور: {itemDelivQ} {unitName}</span>
-                                      <span style={{ color: '#64748b', margin: '0 3px' }}>|</span>
-                                      <span style={{ color: '#b45309' }}>⏳ امانت: {itemPendQ} {unitName}</span>
-                                    </div>
-                                  ) : itemPendQ > 0 ? (
-                                    <div style={{ fontSize: '9px', fontWeight: 700, color: '#b45309', marginTop: '2px' }}>
-                                      ⏳ امانت باقی: {itemPendQ} {unitName} (بعد میں وصولی)
-                                    </div>
-                                  ) : (parsedDelivItems.length > 0 || completedSale.notes?.includes('DELIVERY_META')) ? (
-                                    <div style={{ fontSize: '8.5px', fontWeight: 600, color: '#15803d', marginTop: '1px' }}>
-                                      ✓ موقع پر ڈیلیور: {itemDelivQ} {unitName}
-                                    </div>
-                                  ) : null}
+                                  {posPrintFields.itemDeliveryBadge !== false && (
+                                    itemPendQ > 0 && itemDelivQ > 0 ? (
+                                      <div style={{ fontSize: '9px', fontWeight: 700, marginTop: '2px', lineHeight: '1.2' }}>
+                                        <span style={{ color: '#15803d' }}>✓ ڈیلیور: {itemDelivQ} {unitName}</span>
+                                        <span style={{ color: '#64748b', margin: '0 3px' }}>|</span>
+                                        <span style={{ color: '#b45309' }}>⏳ امانت: {itemPendQ} {unitName}</span>
+                                      </div>
+                                    ) : itemPendQ > 0 ? (
+                                      <div style={{ fontSize: '9px', fontWeight: 700, color: '#b45309', marginTop: '2px' }}>
+                                        ⏳ امانت باقی: {itemPendQ} {unitName} (بعد میں وصولی)
+                                      </div>
+                                    ) : (parsedDelivItems.length > 0 || completedSale.notes?.includes('DELIVERY_META')) ? (
+                                      <div style={{ fontSize: '8.5px', fontWeight: 600, color: '#15803d', marginTop: '1px' }}>
+                                        ✓ موقع پر ڈیلیور: {itemDelivQ} {unitName}
+                                      </div>
+                                    ) : null
+                                  )}
                                 </td>
                                 <td style={{ textAlign: 'center', paddingTop: '4px', whiteSpace: 'nowrap' }}>
-                                  <b>{Number(it.quantity)}</b> <span style={{ fontSize: '9px', color: '#333' }}>{unitName}</span>
+                                  <b>{Number(it.quantity)}</b> {posPrintFields.itemUnit !== false && <span style={{ fontSize: '9px', color: '#333' }}>{unitName}</span>}
                                 </td>
-                                <td style={{ textAlign: 'right', paddingTop: '4px' }}>
-                                  {Number(it.unitPrice).toLocaleString()}
-                                </td>
-                                <td style={{ textAlign: 'right', paddingTop: '4px', fontWeight: 700 }}>
-                                  {(Number(it.quantity) * Number(it.unitPrice)).toLocaleString()}
-                                </td>
+                                {posPrintFields.itemRate !== false && (
+                                  <td style={{ textAlign: 'right', paddingTop: '4px' }}>
+                                    {Number(it.unitPrice).toLocaleString()}
+                                  </td>
+                                )}
+                                {posPrintFields.itemTotal !== false && (
+                                  <td style={{ textAlign: 'right', paddingTop: '4px', fontWeight: 700 }}>
+                                    {(Number(it.quantity) * Number(it.unitPrice)).toLocaleString()}
+                                  </td>
+                                )}
                               </tr>
-                              {matchingFoc && Number(matchingFoc.focQuantity) > 0 && (
+                              {posPrintFields.focBonusRows !== false && matchingFoc && Number(matchingFoc.focQuantity) > 0 && (
                                 <tr style={{ verticalAlign: 'top', backgroundColor: '#f5f3ff' }}>
                                   <td style={{ padding: '2px 0 2px 8px', fontSize: '10px', color: '#6d28d9' }}>
                                     <i>• Bonus Free: +{matchingFoc.focQuantity} {matchingFoc.unitSymbol} (اسکیم بونس مفت)</i>
@@ -4619,12 +4649,16 @@ export const SalesmanPortal: React.FC = () => {
                                   <td style={{ textAlign: 'center', padding: '2px 0', fontSize: '10px', color: '#6d28d9', fontWeight: 800 }}>
                                     +{matchingFoc.focQuantity}
                                   </td>
-                                  <td style={{ textAlign: 'right', padding: '2px 0', fontSize: '9.5px', color: '#6d28d9' }}>
-                                    Rs. 0
-                                  </td>
-                                  <td style={{ textAlign: 'right', padding: '2px 0', fontSize: '10px', color: '#6d28d9', fontWeight: 800 }}>
-                                    FREE
-                                  </td>
+                                  {posPrintFields.itemRate !== false && (
+                                    <td style={{ textAlign: 'right', padding: '2px 0', fontSize: '9.5px', color: '#6d28d9' }}>
+                                      Rs. 0
+                                    </td>
+                                  )}
+                                  {posPrintFields.itemTotal !== false && (
+                                    <td style={{ textAlign: 'right', padding: '2px 0', fontSize: '10px', color: '#6d28d9', fontWeight: 800 }}>
+                                      FREE
+                                    </td>
+                                  )}
                                 </tr>
                               )}
                             </React.Fragment>
@@ -4652,13 +4686,13 @@ export const SalesmanPortal: React.FC = () => {
 
                   return (
                     <div style={{ borderBottom: '1px dashed #000000', paddingBottom: '8px', marginBottom: '10px', fontSize: '11px' }}>
-                      {Number(completedSale.discount) > 0 && (
+                      {posPrintFields.grossTotal !== false && Number(completedSale.discount) > 0 && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px', color: '#555' }}>
                           <span>GROSS TOTAL:</span>
                           <span>Rs. {Number(completedSale.totalAmount).toLocaleString()}</span>
                         </div>
                       )}
-                      {Number(completedSale.discount) > 0 && (
+                      {posPrintFields.discount !== false && Number(completedSale.discount) > 0 && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: '#15803d', fontWeight: 600 }}>
                           <span>DISCOUNT:</span>
                           <span>- Rs. {Number(completedSale.discount).toLocaleString()}</span>
@@ -4666,20 +4700,22 @@ export const SalesmanPortal: React.FC = () => {
                       )}
 
                       {/* 1. NET BILL */}
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontWeight: 900,
-                        fontSize: '12px',
-                        borderTop: Number(completedSale.discount) > 0 ? '1px dashed #000000' : 'none',
-                        paddingTop: '3px'
-                      }}>
-                        <span>NET BILL:</span>
-                        <span>Rs. {netBill.toLocaleString()}</span>
-                      </div>
+                      {posPrintFields.netBill !== false && (
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontWeight: 900,
+                          fontSize: '12px',
+                          borderTop: Number(completedSale.discount) > 0 ? '1px dashed #000000' : 'none',
+                          paddingTop: '3px'
+                        }}>
+                          <span>NET BILL:</span>
+                          <span>Rs. {netBill.toLocaleString()}</span>
+                        </div>
+                      )}
 
                       {/* 2. PREVIOUS UDHAAR */}
-                      {settings?.showPreviousDueOnPrint !== false && (
+                      {posPrintFields.previousUdhar !== false && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
                           <span>PREVIOUS UDHAAR:</span>
                           <span style={{ fontWeight: 600 }}>
@@ -4689,26 +4725,30 @@ export const SalesmanPortal: React.FC = () => {
                       )}
 
                       {/* 3. GRAND TOTAL */}
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontWeight: 900,
-                        fontSize: '13px',
-                        borderTop: '1px solid #000000',
-                        borderBottom: '1px solid #000000',
-                        padding: '4px 0',
-                        margin: '4px 0'
-                      }}>
-                        <span>GRAND TOTAL:</span>
-                        <span>Rs. {grandTotal.toLocaleString()}</span>
-                      </div>
+                      {posPrintFields.grandTotal !== false && (
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontWeight: 900,
+                          fontSize: '13px',
+                          borderTop: '1px solid #000000',
+                          borderBottom: '1px solid #000000',
+                          padding: '4px 0',
+                          margin: '4px 0'
+                        }}>
+                          <span>GRAND TOTAL:</span>
+                          <span>Rs. {grandTotal.toLocaleString()}</span>
+                        </div>
+                      )}
 
                       {/* 4. PAID AMOUNT */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
-                        <span>PAID AMOUNT:</span>
-                        <span style={{ fontWeight: 700 }}>Rs. {paidAmount.toLocaleString()}</span>
-                      </div>
-                      {(() => {
+                      {posPrintFields.paidAmount !== false && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
+                          <span>PAID AMOUNT:</span>
+                          <span style={{ fontWeight: 700 }}>Rs. {paidAmount.toLocaleString()}</span>
+                        </div>
+                      )}
+                      {posPrintFields.splitBreakdown !== false && (() => {
                         const splitData = extractJsonTag(completedSale.notes, 'SPLIT_PAYMENT');
                         if (splitData && (Number(splitData.cash) > 0 || Number(splitData.bank) > 0)) {
                           return (
@@ -4741,26 +4781,28 @@ export const SalesmanPortal: React.FC = () => {
                       })()}
 
                       {/* 5. REMAINING BALANCE */}
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontWeight: 900,
-                        fontSize: '12px',
-                        marginTop: '4px',
-                        paddingTop: '3px',
-                        borderTop: '1px dashed #000000'
-                      }}>
-                        <span>REMAINING BALANCE:</span>
-                        <span style={{ color: remainingBalance <= 0 ? '#15803d' : '#000000' }}>
-                          {remainingBalance <= 0 ? 'CLEAR (Rs. 0)' : `Rs. ${remainingBalance.toLocaleString()}`}
-                        </span>
-                      </div>
+                      {posPrintFields.remainingBalance !== false && (
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontWeight: 900,
+                          fontSize: '12px',
+                          marginTop: '4px',
+                          paddingTop: '3px',
+                          borderTop: '1px dashed #000000'
+                        }}>
+                          <span>REMAINING BALANCE:</span>
+                          <span style={{ color: remainingBalance <= 0 ? '#15803d' : '#000000' }}>
+                            {remainingBalance <= 0 ? 'CLEAR (Rs. 0)' : `Rs. ${remainingBalance.toLocaleString()}`}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
 
                 {/* 📦 DELIVERY BREAKDOWN: DELIVERED VS PENDING AMANAT */}
-                {(() => {
+                {posPrintFields.deliveryBreakdownBox !== false && (() => {
                   const deliveryMeta = extractJsonTag(completedSale.notes, 'DELIVERY_META');
                   const delivItems = deliveryMeta?.items || [];
 
@@ -4898,7 +4940,7 @@ export const SalesmanPortal: React.FC = () => {
                 })()}
 
                 {/* 🎁 FOC SCHEME BONUS ITEMS BANNER */}
-                {(() => {
+                {posPrintFields.focBannerBox !== false && (() => {
                   let focList: any[] = [];
                   try {
                     const match = (completedSale.notes || '').match(/\[FOC_ITEMS:(.*?)\]/);
@@ -4928,24 +4970,28 @@ export const SalesmanPortal: React.FC = () => {
                 })()}
 
                 {/* Footer immediately where invoice ends with zero margin */}
-                <div style={{
-                  textAlign: 'center',
-                  margin: '0',
-                  padding: '3px 0 0 0',
-                  borderTop: '1px dashed #000000',
-                  fontSize: '9px',
-                  lineHeight: 1.25,
-                  color: '#000000'
-                }}>
-                  {settings?.showTermsOnInvoice !== false && (
-                    <div style={{ fontSize: '8px', margin: '0 0 2px 0', color: '#1e293b' }}>
-                      {settings?.invoiceFooterNote || 'Goods once sold will only be replaced within 3 days with original bill.'}
-                    </div>
-                  )}
-                  <div style={{ margin: '0', padding: '0', fontSize: '9px', color: '#000000' }}>
-                    Developed by <a href="https://nexuradigi.site/" target="_blank" rel="noopener noreferrer" style={{ color: '#000000', fontWeight: 900, textDecoration: 'underline' }}>Nexura Digital</a> | Contact: <a href="tel:03147816393" style={{ color: '#000000', fontWeight: 900, textDecoration: 'none' }}>03147816393</a>
+                {(posPrintFields.termsFooter !== false || posPrintFields.thankYouFooter !== false) && (
+                  <div style={{
+                    textAlign: 'center',
+                    margin: '0',
+                    padding: '3px 0 0 0',
+                    borderTop: '1px dashed #000000',
+                    fontSize: '9px',
+                    lineHeight: 1.25,
+                    color: '#000000'
+                  }}>
+                    {posPrintFields.termsFooter !== false && (
+                      <div style={{ fontSize: '8px', margin: '0 0 2px 0', color: '#1e293b' }}>
+                        {settings?.invoiceFooterNote || 'Goods once sold will only be replaced within 3 days with original bill.'}
+                      </div>
+                    )}
+                    {posPrintFields.thankYouFooter !== false && (
+                      <div style={{ margin: '0', padding: '0', fontSize: '9px', color: '#000000' }}>
+                        Developed by <a href="https://nexuradigi.site/" target="_blank" rel="noopener noreferrer" style={{ color: '#000000', fontWeight: 900, textDecoration: 'underline' }}>Nexura Digital</a> | Contact: <a href="tel:03147816393" style={{ color: '#000000', fontWeight: 900, textDecoration: 'none' }}>03147816393</a>
+                      </div>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
             </div>
           </div>

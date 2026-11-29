@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { usePrintFieldVisibility } from '../utils/printFieldConfig';
+import { PrintFieldCustomizer } from '../components/PrintFieldCustomizer';
 import { 
   Settings as SettingsIcon, Save, CheckCircle, Search, 
   Receipt, Printer, Percent, MessageSquare, Users, Package, 
@@ -90,6 +92,10 @@ export const SettingsPage: React.FC = () => {
     secondaryCurrency: 'USD',
     exchangeRate: 280.0,
   });
+
+  const posFieldsHook = usePrintFieldVisibility('POS_INVOICE', settings);
+  const ledgerReceiptFieldsHook = usePrintFieldVisibility('LEDGER_RECEIPT', settings);
+  const ledgerStatementFieldsHook = usePrintFieldVisibility('LEDGER_STATEMENT', settings);
 
   useEffect(() => {
     loadSettings();
@@ -925,6 +931,41 @@ export const SettingsPage: React.FC = () => {
                   value={settings.invoiceFooterNote || ''}
                   onChange={(e) => setSettings({ ...settings, invoiceFooterNote: e.target.value })}
                   placeholder="Enter policy note printed at the bottom of customer receipts..."
+                />
+              </div>
+
+              {/* GRANULAR 1-BY-1 FIELD VISIBILITY CONTROL FOR POS & LEDGER */}
+              <div style={{ marginTop: '24px', borderTop: '2px dashed #cbd5e1', paddingTop: '20px' }}>
+                <h4 style={{ margin: '0 0 6px 0', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                  🎛️ 1-by-1 Invoice & Ledger Field Controls (ہر انوائس کی 1-1 چیز آن/آف کریں)
+                </h4>
+                <p style={{ margin: '0 0 14px 0', fontSize: '0.82rem', color: '#64748b' }}>
+                  POS بل، لیجر 80mm رسید اور لیجر اسٹیٹمنٹ پر جو چیز دکھانی ہو ٹک کریں، جو چھپانی ہو ان چیک کریں۔ یہ تبدیلیاں فوراً لاگو ہو جاتی ہیں۔
+                </p>
+
+                <PrintFieldCustomizer
+                  docType="POS_INVOICE"
+                  fields={posFieldsHook.fields}
+                  onToggle={posFieldsHook.toggleField}
+                  onSetAll={posFieldsHook.setAllFields}
+                  onReset={posFieldsHook.resetFields}
+                  title="1. POS & Sales Invoice Fields (پوس اور سیلز انوائس)"
+                />
+                <PrintFieldCustomizer
+                  docType="LEDGER_RECEIPT"
+                  fields={ledgerReceiptFieldsHook.fields}
+                  onToggle={ledgerReceiptFieldsHook.toggleField}
+                  onSetAll={ledgerReceiptFieldsHook.setAllFields}
+                  onReset={ledgerReceiptFieldsHook.resetFields}
+                  title="2. Ledger 80mm Receipt / Voucher Fields (کھاتہ وصولی / ادائیگی رسید)"
+                />
+                <PrintFieldCustomizer
+                  docType="LEDGER_STATEMENT"
+                  fields={ledgerStatementFieldsHook.fields}
+                  onToggle={ledgerStatementFieldsHook.toggleField}
+                  onSetAll={ledgerStatementFieldsHook.setAllFields}
+                  onReset={ledgerStatementFieldsHook.resetFields}
+                  title="3. Ledger A4 Statement & PDF Fields (کھاتہ اسٹیٹمنٹ اور پی ڈی ایف)"
                 />
               </div>
             </div>
