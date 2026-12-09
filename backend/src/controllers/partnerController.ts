@@ -32,6 +32,21 @@ let cachedAllSuppliers: any = null;
 let cachedAllSuppliersTime = 0;
 const SUPPLIERS_CACHE_TTL = 60 * 1000;
 
+export function clearCustomersCache(): void {
+  cachedAllCustomers = null;
+  cachedAllCustomersTime = 0;
+}
+
+export function clearSuppliersCache(): void {
+  cachedAllSuppliers = null;
+  cachedAllSuppliersTime = 0;
+}
+
+export function clearPartnersCache(): void {
+  clearCustomersCache();
+  clearSuppliersCache();
+}
+
 // SUPPLIERS
 export const getSuppliers = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -39,7 +54,7 @@ export const getSuppliers = async (req: AuthenticatedRequest, res: Response): Pr
 
     const isUnfiltered = !search;
     if (isUnfiltered && cachedAllSuppliers && Date.now() - cachedAllSuppliersTime < SUPPLIERS_CACHE_TTL) {
-      res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=120');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
       res.json({ success: true, suppliers: cachedAllSuppliers });
       return;
     }
@@ -86,7 +101,7 @@ export const getSuppliers = async (req: AuthenticatedRequest, res: Response): Pr
       cachedAllSuppliersTime = Date.now();
     }
 
-    res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=120');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({ success: true, suppliers: enrichedSuppliers });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to retrieve suppliers' });
@@ -166,6 +181,7 @@ export const createSupplier = async (req: AuthenticatedRequest, res: Response): 
       ipAddress: req.ip,
     });
 
+    clearSuppliersCache();
     res.status(201).json({ success: true, supplier });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'Failed to create supplier' });
@@ -226,7 +242,7 @@ export const getCustomers = async (req: AuthenticatedRequest, res: Response): Pr
 
     const isUnfiltered = !search && !area && !salesmanId;
     if (isUnfiltered && cachedAllCustomers && Date.now() - cachedAllCustomersTime < CUSTOMERS_CACHE_TTL) {
-      res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=120');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
       res.json({ success: true, customers: cachedAllCustomers });
       return;
     }
@@ -268,7 +284,7 @@ export const getCustomers = async (req: AuthenticatedRequest, res: Response): Pr
       cachedAllCustomersTime = Date.now();
     }
 
-    res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=120');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({ success: true, customers: enrichedCustomers });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to retrieve customers' });
@@ -496,6 +512,7 @@ export const deleteSupplier = async (req: AuthenticatedRequest, res: Response): 
       ipAddress: req.ip,
     });
 
+    clearSuppliersCache();
     res.json({
       success: true,
       message: `Supplier "${supplier.companyName}" was permanently deleted from database and POS.`,
@@ -705,6 +722,8 @@ export const updateSupplier = async (req: AuthenticatedRequest, res: Response): 
       },
     });
 
+    clearPartnersCache();
+
     await logAudit({
       userId: req.user?.id,
       action: 'SUPPLIER_UPDATED',
@@ -842,7 +861,7 @@ export const createDualPartner = async (req: AuthenticatedRequest, res: Response
       return { customer, supplier };
     });
 
-    cachedAllCustomers = null;
+    clearPartnersCache();
 
     await logAudit({
       userId: req.user?.id,

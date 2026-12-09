@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import prisma from '../utils/prisma';
 import { AuthenticatedRequest } from '../middlewares/auth';
 import { logAudit } from '../services/auditService';
+import { clearPartnersCache } from './partnerController';
 
 let cachedSettings: any = null;
 let cachedSettingsTime = 0;
@@ -295,6 +296,7 @@ export const bulkImportParties = async (req: AuthenticatedRequest, res: Response
       }
     }
 
+    clearPartnersCache();
     res.json({ success: true, message: `Successfully imported ${count} ${partyType.toLowerCase()} parties` });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'Party import failed' });

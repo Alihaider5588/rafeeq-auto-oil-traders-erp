@@ -336,7 +336,7 @@ export const LedgersPage: React.FC = () => {
         } else {
           payload.supplierId = dualLedgerData?.partner?.supplierId;
         }
-      } else if (activeTab === 'ALL_PARTIES') {
+      } else if (activeTab === 'ALL_PARTIES' || activeTab === 'CASH_FLOW_HISTORY') {
         if (payTargetType === 'CUSTOMER') {
           payload.customerId = selectedEntityId;
         } else {
@@ -448,11 +448,14 @@ export const LedgersPage: React.FC = () => {
           ? Number(serverReceipt.remainingBalance)
           : Number(entitySummary?.currentReceivable || entitySummary?.currentPayable || 0));
 
+    const calcPreviousFromRemaining = (rem: number) =>
+      isCust ? (isCashIn ? rem + amt : rem - amt) : (isCashIn ? rem - amt : rem + amt);
+
     const rawPrevious = (entry.runningBalance !== undefined && entry.runningBalance !== null)
-      ? (isCashIn ? rawRemaining + amt : rawRemaining - amt)
+      ? calcPreviousFromRemaining(rawRemaining)
       : (serverReceipt?.previousBalance !== undefined && serverReceipt?.previousBalance !== null
           ? Number(serverReceipt.previousBalance)
-          : (isCashIn ? rawRemaining + amt : rawRemaining - amt));
+          : calcPreviousFromRemaining(rawRemaining));
 
     const partyName =
       serverReceipt?.partyName ||
@@ -649,6 +652,7 @@ export const LedgersPage: React.FC = () => {
         await loadLedger(selectedEntityId);
       }
       await loadEntities();
+      await loadTodaySummary();
     } catch (err: any) {
       setOperationError(err.response?.data?.message || err.message || 'Payment record delete nahi ho saka.');
     } finally {
@@ -690,14 +694,11 @@ export const LedgersPage: React.FC = () => {
   });
 
   const filteredLedgerEntries = ledgerEntries.filter((entry) => {
-    // 1. Date Range Filter
-    if (startDate) {
-      const eDate = new Date(entry.date).toISOString().slice(0, 10);
-      if (eDate < startDate) return false;
-    }
-    if (endDate) {
-      const eDate = new Date(entry.date).toISOString().slice(0, 10);
-      if (eDate > endDate) return false;
+    // 1. Date Range Filter (using PKT calendar date)
+    if (startDate || endDate) {
+      const eDate = new Date(entry.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+      if (startDate && eDate < startDate) return false;
+      if (endDate && eDate > endDate) return false;
     }
 
     // 2. Type Filter
@@ -1871,7 +1872,11 @@ export const LedgersPage: React.FC = () => {
                                 contactPerson: t.ownerName,
                                 phone: t.phone,
                                 address: '',
-                                previousBalance: t.previousBalance || (isIn ? Number(t.remainingBalance || 0) + Number(t.amount) : Number(t.remainingBalance || 0) - Number(t.amount)),
+                                previousBalance: t.previousBalance !== undefined && t.previousBalance !== null
+                                  ? Number(t.previousBalance)
+                                  : (t.partyType === 'SUPPLIER'
+                                      ? (isIn ? Number(t.remainingBalance || 0) - Number(t.amount) : Number(t.remainingBalance || 0) + Number(t.amount))
+                                      : (isIn ? Number(t.remainingBalance || 0) + Number(t.amount) : Number(t.remainingBalance || 0) - Number(t.amount))),
                                 paidAmount: Number(t.amount),
                                 remainingBalance: Number(t.remainingBalance || 0),
                                 direction: t.direction,
@@ -2060,12 +2065,20 @@ export const LedgersPage: React.FC = () => {
             /* STANDARD CUSTOMER / SUPPLIER KPI CARDS */
             <div className="stat-grid">
               <div className="stat-card blue">
-                <div className="stat-label">Total Invoiced (Debits)</div>
-                <div className="stat-value">Rs. {Number(entitySummary.totalDebit || 0).toLocaleString()}</div>
+                <div className="stat-label">
+                  {activeTab === 'CUSTOMERS' ? 'Total Invoiced / Debit (بلز)' : 'Total Purchased / Billed (کل خریداری - Credit)'}
+                </div>
+                <div className="stat-value">
+                  Rs. {Number(activeTab === 'CUSTOMERS' ? (entitySummary.totalDebit || 0) : (entitySummary.totalCredit || 0)).toLocaleString()}
+                </div>
               </div>
               <div className="stat-card emerald">
-                <div className="stat-label">Total Paid (Credits)</div>
-                <div className="stat-value">Rs. {Number(entitySummary.totalCredit || 0).toLocaleString()}</div>
+                <div className="stat-label">
+                  {activeTab === 'CUSTOMERS' ? 'Total Paid / Received (وصولی - Credit)' : 'Total Paid to Supplier (کل ادائیگی - Debit)'}
+                </div>
+                <div className="stat-value">
+                  Rs. {Number(activeTab === 'CUSTOMERS' ? (entitySummary.totalCredit || 0) : (entitySummary.totalDebit || 0)).toLocaleString()}
+                </div>
               </div>
               <div className="stat-card crimson">
                 <div className="stat-label">
@@ -3562,12 +3575,12 @@ export const LedgersPage: React.FC = () => {
                     ) : (
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
-                          <span>Total Invoiced (Debits):</span>
-                          <b>Rs. {Number(entitySummary?.totalDebit || 0).toLocaleString()}</b>
+                          <span>{activeTab === 'CUSTOMERS' ? 'Total Invoiced (Debits):' : 'Total Purchased / Billed (Credits):'}</span>
+                          <b>Rs. {Number(activeTab === 'CUSTOMERS' ? (entitySummary?.totalDebit || 0) : (entitySummary?.totalCredit || 0)).toLocaleString()}</b>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
-                          <span>Total Paid / Received:</span>
-                          <b style={{ color: '#059669' }}>Rs. {Number(entitySummary?.totalCredit || 0).toLocaleString()}</b>
+                          <span>{activeTab === 'CUSTOMERS' ? 'Total Paid / Received (Credits):' : 'Total Paid to Supplier (Debits):'}</span>
+                          <b style={{ color: '#059669' }}>Rs. {Number(activeTab === 'CUSTOMERS' ? (entitySummary?.totalCredit || 0) : (entitySummary?.totalDebit || 0)).toLocaleString()}</b>
                         </div>
                         <div style={{
                           display: 'flex',
@@ -3578,7 +3591,7 @@ export const LedgersPage: React.FC = () => {
                           fontSize: '13px',
                           fontWeight: 900
                         }}>
-                          <span>Net Balance / Udhar:</span>
+                          <span>{activeTab === 'CUSTOMERS' ? 'Net Balance / Udhar (لینا ہے):' : 'Net Payable Balance (دینا ہے):'}</span>
                           <span>
                             Rs. {Number(activeTab === 'CUSTOMERS' ? entitySummary?.currentReceivable : entitySummary?.currentPayable || 0).toLocaleString()}
                           </span>

@@ -7,6 +7,7 @@ import { MovementType, OrderStatus, PaymentMethod, Role, TransactionType } from 
 import { Prisma } from '@prisma/client';
 import { clearProductsCache } from './productController';
 import { clearDashboardCache } from './reportController';
+import { clearCustomersCache } from './partnerController';
 import { recalculateCustomerRunningBalance } from '../utils/ledgerHelper';
 
 export const extractJsonTag = (text: string | undefined | null, tagName: string): any => {
@@ -1037,6 +1038,8 @@ export const createSale = async (req: AuthenticatedRequest, res: Response): Prom
             });
           }
         }
+
+        await recalculateCustomerRunningBalance(customer.id, tx, { syncEntityBalance: false });
       }
 
       return sale;
@@ -1088,6 +1091,7 @@ export const createSale = async (req: AuthenticatedRequest, res: Response): Prom
     customerRateCache.clear();
     clearProductsCache();
     clearDashboardCache();
+    clearCustomersCache();
 
     res.status(201).json({
       success: true,
@@ -1274,6 +1278,8 @@ export const approveSale = async (req: AuthenticatedRequest, res: Response): Pro
         }
       }
 
+      await recalculateCustomerRunningBalance(sale.customerId, tx, { syncEntityBalance: false });
+
       await tx.sale.update({
         where: { id: sale.id },
         data: { status: OrderStatus.COMPLETED },
@@ -1291,6 +1297,7 @@ export const approveSale = async (req: AuthenticatedRequest, res: Response): Pro
 
     clearProductsCache();
     clearDashboardCache();
+    clearCustomersCache();
     res.json({ success: true, message: 'Order approved and stock/ledger updated' });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'Approval failed' });
@@ -1369,6 +1376,8 @@ export const cancelSale = async (req: AuthenticatedRequest, res: Response): Prom
             runningBalance: new Prisma.Decimal(newRec),
           },
         });
+
+        await recalculateCustomerRunningBalance(sale.customerId, tx, { syncEntityBalance: false });
       }
 
       await tx.sale.update({
@@ -1388,6 +1397,7 @@ export const cancelSale = async (req: AuthenticatedRequest, res: Response): Prom
 
     clearProductsCache();
     clearDashboardCache();
+    clearCustomersCache();
     res.json({ success: true, message: 'Sale voided and stock/ledger reversed successfully' });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'Failed to cancel sale' });
@@ -1806,6 +1816,7 @@ export const editSaleInvoice = async (req: AuthenticatedRequest, res: Response):
 
     clearProductsCache();
     clearDashboardCache();
+    clearCustomersCache();
     res.json({ success: true, message: 'Sale invoice corrected successfully by Admin' });
   } catch (error: any) {
     console.error('editSaleInvoice error:', error);
@@ -2107,6 +2118,10 @@ export const createSalesReturn = async (req: AuthenticatedRequest, res: Response
         }
       }
 
+      if (!isClaim || claimResolution === 'REFUND') {
+        await recalculateCustomerRunningBalance(sale.customerId, tx, { syncEntityBalance: false });
+      }
+
       return sReturn;
     });
 
@@ -2127,6 +2142,7 @@ export const createSalesReturn = async (req: AuthenticatedRequest, res: Response
 
     clearProductsCache();
     clearDashboardCache();
+    clearCustomersCache();
     res.status(201).json({
       success: true,
       message: 'Sales return processed successfully and inventory restored',
@@ -2206,6 +2222,10 @@ export const deleteSale = async (req: AuthenticatedRequest, res: Response): Prom
         where: { referenceId: sale.id },
       });
 
+      if (sale.status === OrderStatus.COMPLETED) {
+        await recalculateCustomerRunningBalance(sale.customerId, tx, { syncEntityBalance: false });
+      }
+
       // 6. Delete stock movement records linked to this sale
       await tx.stockMovement.deleteMany({
         where: { referenceId: sale.id },
@@ -2237,6 +2257,7 @@ export const deleteSale = async (req: AuthenticatedRequest, res: Response): Prom
 
     clearProductsCache();
     clearDashboardCache();
+    clearCustomersCache();
     res.json({
       success: true,
       message: `Invoice #${sale.invoiceNumber} was permanently deleted from database and POS. Stock & ledgers restored.`,

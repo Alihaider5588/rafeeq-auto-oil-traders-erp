@@ -6,6 +6,36 @@ import { logAudit } from '../services/auditService';
 import { PaymentMethod, TransactionType, Role } from '../types/enums';
 import { Prisma } from '@prisma/client';
 import { clearDashboardCache } from './reportController';
+import { clearPartnersCache } from './partnerController';
+import {
+  computeCustomerRunningBalances,
+  computeSupplierRunningBalances,
+  recalculateCustomerRunningBalance,
+  recalculateSupplierRunningBalance,
+} from '../utils/ledgerHelper';
+
+function parseStartDatePKT(dateStr: string): Date {
+  const s = dateStr.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(`${s}T00:00:00.000+05:00`);
+  return new Date(s);
+}
+
+function parseEndDatePKT(dateStr: string): Date {
+  const s = dateStr.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(`${s}T23:59:59.999+05:00`);
+  return new Date(s);
+}
+
+function extractReceiptCandidates(referenceId?: string | null, description?: string | null): string[] {
+  const refs = new Set<string>();
+  if (referenceId && referenceId.trim()) refs.add(referenceId.trim());
+  const desc = description || '';
+  const matches = desc.matchAll(/#((?:PAY|REC-POS|REC-ORD|PAY-SUP|CONTRA)-[A-Za-z0-9-]+)/g);
+  for (const m of matches) {
+    if (m[1]) refs.add(m[1]);
+  }
+  return Array.from(refs);
+}
 
 /**
  * Safely parses any date input as Pakistan Standard Time (PKT, UTC+5).
@@ -45,22 +75,14 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
     const { customerId } = req.params;
     const { startDate, endDate } = req.query;
 
-    const where: Prisma.CustomerLedgerWhereInput = { customerId };
-    if (startDate || endDate) {
-      where.date = {
-        ...(startDate ? { gte: new Date(startDate as string) } : {}),
-        ...(endDate ? { lte: new Date(endDate as string) } : {}),
-      };
-    }
-
-    const [customer, entries] = await Promise.all([
+    const [customer, allEntries] = await Promise.all([
       prisma.customer.findUnique({
         where: { id: customerId },
         include: { salesman: true },
       }),
       prisma.customerLedger.findMany({
-        where,
-        orderBy: { date: 'asc' },
+        where: { customerId },
+        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
       }),
     ]);
 
@@ -69,24 +91,52 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
       return;
     }
 
+    const isWalkIn =
+      customer.phone === '00000000000' ||
+      (customer.shopName && customer.shopName.toLowerCase().includes('walk-in'));
+
+    const { entries: computedEntries, finalBalance } = computeCustomerRunningBalances(
+      allEntries,
+      Number(customer.openingBalance || 0)
+    );
+
+    const useComputedRunning =
+      !isWalkIn && Math.abs(finalBalance - Number(customer.currentReceivable || 0)) <= 0.05;
+
+    let normalizedEntries = computedEntries.map((e) => ({
+      ...e,
+      runningBalance: useComputedRunning ? e.computedRunningBalance : Number(e.runningBalance),
+    }));
+
+    if (startDate || endDate) {
+      const sTime = startDate ? parseStartDatePKT(startDate as string).getTime() : null;
+      const eTime = endDate ? parseEndDatePKT(endDate as string).getTime() : null;
+      normalizedEntries = normalizedEntries.filter((e) => {
+        const t = new Date(e.date).getTime();
+        if (sTime !== null && !isNaN(sTime) && t < sTime) return false;
+        if (eTime !== null && !isNaN(eTime) && t > eTime) return false;
+        return true;
+      });
+    }
+
     // Calculate totals
     let totalDebit = 0;
     let totalCredit = 0;
-    entries.forEach((e) => {
+    normalizedEntries.forEach((e) => {
       totalDebit += Number(e.debit);
       totalCredit += Number(e.credit);
     });
 
-    res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=45');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({
       success: true,
       customer,
       summary: {
         totalDebit,
         totalCredit,
-        currentReceivable: Number(customer.currentReceivable),
+        currentReceivable: isWalkIn ? 0 : Number(customer.currentReceivable),
       },
-      entries,
+      entries: normalizedEntries,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch customer ledger' });
@@ -98,19 +148,11 @@ export const getSupplierLedger = async (req: AuthenticatedRequest, res: Response
     const { supplierId } = req.params;
     const { startDate, endDate } = req.query;
 
-    const where: Prisma.SupplierLedgerWhereInput = { supplierId };
-    if (startDate || endDate) {
-      where.date = {
-        ...(startDate ? { gte: new Date(startDate as string) } : {}),
-        ...(endDate ? { lte: new Date(endDate as string) } : {}),
-      };
-    }
-
-    const [supplier, entries] = await Promise.all([
+    const [supplier, allEntries] = await Promise.all([
       prisma.supplier.findUnique({ where: { id: supplierId } }),
       prisma.supplierLedger.findMany({
-        where,
-        orderBy: { date: 'asc' },
+        where: { supplierId },
+        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
       }),
     ]);
 
@@ -119,14 +161,37 @@ export const getSupplierLedger = async (req: AuthenticatedRequest, res: Response
       return;
     }
 
+    const { entries: computedEntries, finalBalance } = computeSupplierRunningBalances(
+      allEntries,
+      Number(supplier.openingBalance || 0)
+    );
+
+    const useComputedRunning = Math.abs(finalBalance - Number(supplier.currentPayable || 0)) <= 0.05;
+
+    let normalizedEntries = computedEntries.map((e) => ({
+      ...e,
+      runningBalance: useComputedRunning ? e.computedRunningBalance : Number(e.runningBalance),
+    }));
+
+    if (startDate || endDate) {
+      const sTime = startDate ? parseStartDatePKT(startDate as string).getTime() : null;
+      const eTime = endDate ? parseEndDatePKT(endDate as string).getTime() : null;
+      normalizedEntries = normalizedEntries.filter((e) => {
+        const t = new Date(e.date).getTime();
+        if (sTime !== null && !isNaN(sTime) && t < sTime) return false;
+        if (eTime !== null && !isNaN(eTime) && t > eTime) return false;
+        return true;
+      });
+    }
+
     let totalDebit = 0;
     let totalCredit = 0;
-    entries.forEach((e) => {
+    normalizedEntries.forEach((e) => {
       totalDebit += Number(e.debit);
       totalCredit += Number(e.credit);
     });
 
-    res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=45');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({
       success: true,
       supplier,
@@ -135,7 +200,7 @@ export const getSupplierLedger = async (req: AuthenticatedRequest, res: Response
         totalCredit,
         currentPayable: Number(supplier.currentPayable),
       },
-      entries,
+      entries: normalizedEntries,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch supplier ledger' });
@@ -201,6 +266,8 @@ export const recordPayment = async (req: AuthenticatedRequest, res: Response): P
             runningBalance: new Prisma.Decimal(newRec),
           },
         });
+
+        await recalculateCustomerRunningBalance(customer.id, tx, { syncEntityBalance: false });
 
         const payment = await tx.payment.create({
           data: {
@@ -280,6 +347,8 @@ export const recordPayment = async (req: AuthenticatedRequest, res: Response): P
           },
         });
 
+        await recalculateSupplierRunningBalance(supplier.id, tx, { syncEntityBalance: false });
+
         const payment = await tx.payment.create({
           data: {
             receiptNumber,
@@ -342,6 +411,7 @@ export const recordPayment = async (req: AuthenticatedRequest, res: Response): P
     });
 
     clearDashboardCache();
+    clearPartnersCache();
     res.status(201).json({
       success: true,
       message: 'Payment recorded successfully',
@@ -381,15 +451,18 @@ export const deleteLedgerEntry = async (req: AuthenticatedRequest, res: Response
           data: { currentReceivable: new Prisma.Decimal(revertedRec) },
         });
 
-        if (entry.referenceId) {
+        const receiptCandidates = extractReceiptCandidates(entry.referenceId, entry.description);
+        if (receiptCandidates.length > 0) {
           await tx.payment.deleteMany({
-            where: { receiptNumber: entry.referenceId },
+            where: { receiptNumber: { in: receiptCandidates } },
           });
         }
 
         await tx.customerLedger.delete({
           where: { id },
         });
+
+        await recalculateCustomerRunningBalance(entry.customerId, tx, { syncEntityBalance: false });
       });
 
       await logAudit({
@@ -407,6 +480,7 @@ export const deleteLedgerEntry = async (req: AuthenticatedRequest, res: Response
       });
 
       clearDashboardCache();
+      clearPartnersCache();
       res.json({
         success: true,
         message: `Customer payment record deleted successfully. Current balance updated to Rs. ${revertedRec.toLocaleString()}.`,
@@ -435,15 +509,18 @@ export const deleteLedgerEntry = async (req: AuthenticatedRequest, res: Response
           data: { currentPayable: new Prisma.Decimal(revertedPay) },
         });
 
-        if (entry.referenceId) {
+        const receiptCandidates = extractReceiptCandidates(entry.referenceId, entry.description);
+        if (receiptCandidates.length > 0) {
           await tx.payment.deleteMany({
-            where: { receiptNumber: entry.referenceId },
+            where: { receiptNumber: { in: receiptCandidates } },
           });
         }
 
         await tx.supplierLedger.delete({
           where: { id },
         });
+
+        await recalculateSupplierRunningBalance(entry.supplierId, tx, { syncEntityBalance: false });
       });
 
       await logAudit({
@@ -461,6 +538,7 @@ export const deleteLedgerEntry = async (req: AuthenticatedRequest, res: Response
       });
 
       clearDashboardCache();
+      clearPartnersCache();
       res.json({
         success: true,
         message: `Supplier payment record deleted successfully. Current balance updated to Rs. ${revertedPay.toLocaleString()}.`,
@@ -516,16 +594,30 @@ export const getDualPartnerLedger = async (req: AuthenticatedRequest, res: Respo
       return;
     }
 
-    const [customerEntries, supplierEntries] = await Promise.all([
+    const [rawCustomerEntries, rawSupplierEntries] = await Promise.all([
       prisma.customerLedger.findMany({
         where: { customerId: customer.id },
-        orderBy: { date: 'asc' },
+        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
       }),
       prisma.supplierLedger.findMany({
         where: { supplierId: supplier.id },
-        orderBy: { date: 'asc' },
+        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
       }),
     ]);
+
+    const custCalc = computeCustomerRunningBalances(rawCustomerEntries, Number(customer.openingBalance || 0));
+    const useCustComputed = Math.abs(custCalc.finalBalance - Number(customer.currentReceivable || 0)) <= 0.05;
+    const customerEntries = custCalc.entries.map((e) => ({
+      ...e,
+      runningBalance: useCustComputed ? e.computedRunningBalance : Number(e.runningBalance),
+    }));
+
+    const supCalc = computeSupplierRunningBalances(rawSupplierEntries, Number(supplier.openingBalance || 0));
+    const useSupComputed = Math.abs(supCalc.finalBalance - Number(supplier.currentPayable || 0)) <= 0.05;
+    const supplierEntries = supCalc.entries.map((e) => ({
+      ...e,
+      runningBalance: useSupComputed ? e.computedRunningBalance : Number(e.runningBalance),
+    }));
 
     let totalSales = 0;
     let totalCustomerReceived = 0;
@@ -573,6 +665,7 @@ export const getDualPartnerLedger = async (req: AuthenticatedRequest, res: Respo
       })),
     ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({
       success: true,
       partner: {
@@ -633,7 +726,7 @@ export const recordContraOffset = async (req: AuthenticatedRequest, res: Respons
     const curPay = Number(supplier.currentPayable);
 
     const voucherNumber = `CONTRA-${Date.now().toString().slice(-8)}`;
-    const offsetDate = date ? new Date(date) : new Date();
+    const offsetDate = date ? parsePakistanDate(date) : new Date();
 
     const result = await prisma.$transaction(async (tx) => {
       const newRec = curRec - offsetAmount;
@@ -658,6 +751,8 @@ export const recordContraOffset = async (req: AuthenticatedRequest, res: Respons
         },
       });
 
+      await recalculateCustomerRunningBalance(customer.id, tx, { syncEntityBalance: false });
+
       // 2. Debit supplier ledger
       await tx.supplier.update({
         where: { id: supplier.id },
@@ -676,6 +771,8 @@ export const recordContraOffset = async (req: AuthenticatedRequest, res: Respons
           runningBalance: new Prisma.Decimal(newPay),
         },
       });
+
+      await recalculateSupplierRunningBalance(supplier.id, tx, { syncEntityBalance: false });
 
       const contraReceipt = {
         receiptNumber: voucherNumber,
@@ -711,6 +808,7 @@ export const recordContraOffset = async (req: AuthenticatedRequest, res: Respons
     });
 
     clearDashboardCache();
+    clearPartnersCache();
 
     await logAudit({
       userId: req.user?.id,
@@ -960,7 +1058,9 @@ export const getLedgerEntryDetail = async (req: AuthenticatedRequest, res: Respo
         contactPerson: isCust ? party?.ownerName : party?.contactPerson,
         phone: party?.phone || '',
         address: party?.address || '',
-        previousBalance: Number(ledgerEntry.runningBalance) + (isCashIn ? amt : -amt),
+        previousBalance: isCust
+          ? Number(ledgerEntry.runningBalance) + (isCashIn ? amt : -amt)
+          : Number(ledgerEntry.runningBalance) + (isCashIn ? -amt : amt),
         paidAmount: amt,
         remainingBalance: Number(ledgerEntry.runningBalance),
         direction: isCashIn ? 'IN' : 'OUT',
@@ -1045,11 +1145,15 @@ export const getTodayLedgerSummary = async (req: AuthenticatedRequest, res: Resp
           runningBalance: true,
         },
       }),
-      // Customer Ledger Credits today (payments / collections received)
+      // Customer Ledger Credits today (actual cash payments / collections received — exclude returns & contra offsets)
       prisma.customerLedger.aggregate({
         where: {
           date: { gte: startOfToday, lte: endOfToday },
           credit: { gt: 0 },
+          OR: [
+            { transactionType: 'CUSTOMER_PAYMENT' },
+            { transactionType: 'ADJUSTMENT', description: { contains: 'Cash In' } },
+          ],
         },
         _sum: { credit: true },
         _count: { id: true },
@@ -1065,11 +1169,15 @@ export const getTodayLedgerSummary = async (req: AuthenticatedRequest, res: Resp
         _sum: { debit: true },
         _count: { id: true },
       }),
-      // Supplier Ledger Debits today (payments disbursed)
+      // Supplier Ledger Debits today (actual cash payments disbursed — exclude contra offsets)
       prisma.supplierLedger.aggregate({
         where: {
           date: { gte: startOfToday, lte: endOfToday },
           debit: { gt: 0 },
+          OR: [
+            { transactionType: 'SUPPLIER_PAYMENT' },
+            { transactionType: 'ADJUSTMENT', description: { contains: 'Cash Out' } },
+          ],
         },
         _sum: { debit: true },
         _count: { id: true },
@@ -1172,6 +1280,7 @@ export const getTodayLedgerSummary = async (req: AuthenticatedRequest, res: Resp
     const allUsers = await prisma.user.findMany({ select: { id: true, fullName: true } });
     const userMap = new Map(allUsers.map((u) => [u.id, u.fullName]));
 
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({
       success: true,
       data: {
@@ -1238,7 +1347,9 @@ export const getTodayLedgerSummary = async (req: AuthenticatedRequest, res: Resp
             reference: p.reference || '',
             notes: (p.notes || '').replace(/\[(CASH_IN|CASH_OUT)\]\s*/gi, '').replace(/\[VAN\]\s*/gi, '').replace(/\[INV:[^\]]+\]\s*/gi, '').trim(),
             remainingBalance: curBal,
-            previousBalance: dir === 'IN' ? curBal + Number(p.amount) : curBal - Number(p.amount),
+            previousBalance: isCust
+              ? (dir === 'IN' ? curBal + Number(p.amount) : curBal - Number(p.amount))
+              : (dir === 'OUT' ? curBal + Number(p.amount) : curBal - Number(p.amount)),
             recordedByName: userMap.get(p.recordedById) || 'Cashier / Admin',
           };
         }),

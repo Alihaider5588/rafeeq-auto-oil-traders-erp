@@ -4,6 +4,8 @@ import { AuthenticatedRequest } from '../middlewares/auth';
 import { logAudit } from '../services/auditService';
 import { MovementType, Role } from '../types/enums';
 import { Prisma } from '@prisma/client';
+import { clearCustomersCache } from './partnerController';
+import { recalculateCustomerRunningBalance } from '../utils/ledgerHelper';
 
 // GET /api/sales/web-orders
 export const getWebOrdersQueue = async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -212,6 +214,8 @@ export const confirmWebOrder = async (req: AuthenticatedRequest, res: Response):
         },
       });
 
+      await recalculateCustomerRunningBalance(customerId, tx, { syncEntityBalance: false });
+
       // Update WebOrder status to CONFIRMED
       await tx.webOrder.update({
         where: { id: webOrder.id },
@@ -235,6 +239,7 @@ export const confirmWebOrder = async (req: AuthenticatedRequest, res: Response):
       ipAddress: req.ip,
     });
 
+    clearCustomersCache();
     res.json({
       success: true,
       message: `Web Order #${webOrder.orderNumber} successfully confirmed and placed as Invoice #${invoiceNumber}!`,

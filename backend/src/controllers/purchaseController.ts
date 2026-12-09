@@ -7,6 +7,8 @@ import { MovementType, PaymentMethod, TransactionType } from '../types/enums';
 import { Prisma } from '@prisma/client';
 import { clearDashboardCache } from './reportController';
 import { clearProductsCache } from './productController';
+import { clearSuppliersCache } from './partnerController';
+import { recalculateSupplierRunningBalance } from '../utils/ledgerHelper';
 
 const purchaseItemSchema = z.object({
   productId: z.string().min(1),
@@ -415,6 +417,8 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
         });
       }
 
+      await recalculateSupplierRunningBalance(supplier.id, tx, { syncEntityBalance: false });
+
       return purchase;
     });
 
@@ -434,6 +438,7 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
 
     clearProductsCache();
     clearDashboardCache();
+    clearSuppliersCache();
     res.status(201).json({
       success: true,
       message: 'Inward purchase saved and stock updated',
@@ -498,6 +503,8 @@ export const deletePurchase = async (req: AuthenticatedRequest, res: Response): 
         where: { referenceId: purchase.id },
       });
 
+      await recalculateSupplierRunningBalance(purchase.supplierId, tx, { syncEntityBalance: false });
+
       // 5. Delete stock movements linked to this purchase
       await tx.stockMovement.deleteMany({
         where: { referenceId: purchase.id },
@@ -537,6 +544,7 @@ export const deletePurchase = async (req: AuthenticatedRequest, res: Response): 
 
     clearProductsCache();
     clearDashboardCache();
+    clearSuppliersCache();
     res.json({
       success: true,
       message: `Purchase bill #${purchase.invoiceNumber} permanently deleted. Stock and supplier ledger reverted.`,
