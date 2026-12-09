@@ -9,6 +9,8 @@ export interface TabPermissionModule {
   labelEn: string;
   labelUrdu: string;
   category: 'Billing & POS' | 'Inventory & Catalog' | 'CRM & Accounts' | 'Operations & Staff' | 'Administration';
+  adminRestricted?: boolean;
+  requiredTabPath?: string;
   editAction?: {
     key: string;
     alias?: string;
@@ -97,6 +99,19 @@ export const PERMISSION_MODULES: TabPermissionModule[] = [
       key: 'action:delete_purchase',
       label: 'Delete Purchases',
       desc: 'Allow deleting purchase records and reversing inward stock.',
+    },
+  },
+  {
+    path: '/purchases#edit-bill',
+    requiredTabPath: '/purchases',
+    adminRestricted: true,
+    labelEn: 'Edit Purchase Inward Bills (Admin Restricted)',
+    labelUrdu: 'خریداری کے محفوظ شدہ بل میں ترمیم (صرف ایڈمن یا اجازت یافتہ)',
+    category: 'Inventory & Catalog',
+    editAction: {
+      key: 'action:edit_purchase_invoice',
+      label: 'Allow Edit Purchase Bill',
+      desc: 'Admin-only by default. Grant this explicitly to let this user edit saved inward purchase bills, stock & supplier ledger.',
     },
   },
   {
@@ -404,22 +419,22 @@ export const UserManagementPage: React.FC = () => {
   };
 
   const handleSelectAllTabs = () => {
-    const allPaths = PERMISSION_MODULES.map(m => m.path);
+    const allPaths = PERMISSION_MODULES.filter(m => !m.adminRestricted).map(m => m.path);
     setUserPerms(Array.from(new Set([...userPerms, ...allPaths])));
   };
 
   const handleClearAllTabs = () => {
-    const allPaths = new Set(PERMISSION_MODULES.map(m => m.path));
+    const allPaths = new Set(PERMISSION_MODULES.filter(m => !m.adminRestricted).map(m => m.path));
     setUserPerms(userPerms.filter(p => !allPaths.has(p)));
   };
 
   const handleGrantAllEdits = () => {
     const editKeys: string[] = [];
     PERMISSION_MODULES.forEach(m => {
-      if (m.editAction) {
+      if (m.editAction && !m.adminRestricted) {
         editKeys.push(m.editAction.key);
         if (m.editAction.alias) editKeys.push(m.editAction.alias);
-        editKeys.push(m.path);
+        editKeys.push(m.requiredTabPath || m.path);
       }
     });
     setUserPerms(Array.from(new Set([...userPerms, ...editKeys])));
@@ -442,7 +457,7 @@ export const UserManagementPage: React.FC = () => {
       if (m.deleteAction) {
         deleteKeys.push(m.deleteAction.key);
         if (m.deleteAction.alias) deleteKeys.push(m.deleteAction.alias);
-        deleteKeys.push(m.path);
+        deleteKeys.push(m.requiredTabPath || m.path);
       }
     });
     setUserPerms(Array.from(new Set([...userPerms, ...deleteKeys])));
@@ -462,7 +477,7 @@ export const UserManagementPage: React.FC = () => {
   const handleGrantFullAccess = () => {
     const allItems: string[] = [];
     PERMISSION_MODULES.forEach(m => {
-      allItems.push(m.path);
+      if (!m.adminRestricted) allItems.push(m.path);
       if (m.editAction) {
         allItems.push(m.editAction.key);
         if (m.editAction.alias) allItems.push(m.editAction.alias);
@@ -497,7 +512,7 @@ export const UserManagementPage: React.FC = () => {
   }, [permSearch, permCategoryFilter]);
 
   const enabledTabsCount = useMemo(() => {
-    return PERMISSION_MODULES.filter(m => userPerms.includes(m.path)).length;
+    return PERMISSION_MODULES.filter(m => !m.adminRestricted && userPerms.includes(m.path)).length;
   }, [userPerms]);
 
   const enabledEditsCount = useMemo(() => {
@@ -1221,7 +1236,10 @@ export const UserManagementPage: React.FC = () => {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {filteredModules.map((m) => {
-                    const isTabActive = userPerms.includes(m.path);
+                    const effectiveTabPath = m.requiredTabPath || m.path;
+                    const isTabActive = m.adminRestricted
+                      ? (m.editAction ? userPerms.includes(m.editAction.key) : false)
+                      : userPerms.includes(m.path);
                     const hasEdit = Boolean(m.editAction);
                     const isEditActive = hasEdit && m.editAction ? userPerms.includes(m.editAction.key) : false;
                     const hasDelete = Boolean(m.deleteAction);
@@ -1270,35 +1288,55 @@ export const UserManagementPage: React.FC = () => {
 
                         {/* Column 1: Tab Access / View Checkbox */}
                         <div>
-                          <label
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              padding: '8px 10px',
-                              borderRadius: '8px',
-                              backgroundColor: isTabActive ? '#e0f2fe' : '#f8fafc',
-                              border: isTabActive ? '1.5px solid #0284c7' : '1px solid #e2e8f0',
-                              cursor: 'pointer',
-                              userSelect: 'none',
-                              transition: 'all 0.15s ease'
-                            }}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isTabActive}
-                              onChange={() => toggleTabPerm(m.path)}
-                              style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#0284c7' }}
-                            />
-                            <div>
-                              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: isTabActive ? '#0369a1' : '#64748b' }}>
-                                👁️ View Tab
-                              </div>
-                              <div style={{ fontSize: '0.7rem', color: isTabActive ? '#0284c7' : '#94a3b8' }}>
-                                {isTabActive ? 'Active (نظر آئے گا)' : 'Hidden (پوشیدہ)'}
-                              </div>
+                          {m.adminRestricted ? (
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '8px 10px',
+                                borderRadius: '8px',
+                                backgroundColor: '#fef3c7',
+                                border: '1px solid #f59e0b',
+                                color: '#92400e',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                              }}
+                            >
+                              <Lock size={14} />
+                              <span>Admin Only Default</span>
                             </div>
-                          </label>
+                          ) : (
+                            <label
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '8px 10px',
+                                borderRadius: '8px',
+                                backgroundColor: isTabActive ? '#e0f2fe' : '#f8fafc',
+                                border: isTabActive ? '1.5px solid #0284c7' : '1px solid #e2e8f0',
+                                cursor: 'pointer',
+                                userSelect: 'none',
+                                transition: 'all 0.15s ease'
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isTabActive}
+                                onChange={() => toggleTabPerm(m.path)}
+                                style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#0284c7' }}
+                              />
+                              <div>
+                                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: isTabActive ? '#0369a1' : '#64748b' }}>
+                                  👁️ View Tab
+                                </div>
+                                <div style={{ fontSize: '0.7rem', color: isTabActive ? '#0284c7' : '#94a3b8' }}>
+                                  {isTabActive ? 'Active (نظر آئے گا)' : 'Hidden (پوشیدہ)'}
+                                </div>
+                              </div>
+                            </label>
+                          )}
                         </div>
 
                         {/* Column 2: Edit Permission Checkbox */}
@@ -1322,7 +1360,7 @@ export const UserManagementPage: React.FC = () => {
                               <input
                                 type="checkbox"
                                 checked={isEditActive}
-                                onChange={() => toggleActionPerm(m.editAction!.key, m.editAction!.alias, m.path)}
+                                onChange={() => toggleActionPerm(m.editAction!.key, m.editAction!.alias, effectiveTabPath)}
                                 style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#4f46e5' }}
                               />
                               <div>

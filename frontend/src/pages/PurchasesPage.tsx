@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
 import { Supplier, Product } from '../types';
-import { ShoppingBag, Plus, Calendar, Trash2, AlertCircle, CheckCircle, Building2, Eye, Printer, FileText, Search, RefreshCw, Download, Percent, Gift, Check, RotateCcw } from 'lucide-react';
+import { ShoppingBag, Plus, Calendar, Trash2, AlertCircle, CheckCircle, Building2, Eye, Printer, FileText, Search, RefreshCw, Download, Percent, Gift, Check, RotateCcw, Edit } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { exportPurchasesPDF } from '../utils/pdfExportUtils';
 import { SearchableProductSelect } from '../components/SearchableProductSelect';
@@ -17,7 +17,9 @@ export const PurchasesPage: React.FC = () => {
   const isAdmin = user?.role === 'ADMIN';
   const hasCustomPerms = Boolean(user?.permissions && Array.isArray(user.permissions) && user.permissions.length > 0);
   const canEditPurchase = isAdmin || (hasCustomPerms ? Boolean(user?.permissions?.includes('action:edit_purchase')) : user?.role === 'OPERATOR');
+  const canEditPurchaseBill = isAdmin || Boolean(user?.permissions?.includes('action:edit_purchase_invoice'));
   const canDeletePurchase = isAdmin || (hasCustomPerms ? Boolean(user?.permissions?.includes('action:delete_purchase')) : false);
+  const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null);
   const [purchases, setPurchases] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -345,9 +347,73 @@ export const PurchasesPage: React.FC = () => {
 
   const totalBill = Math.max(0, Math.round((itemsSubtotal - calculatedBillDiscount) * 100) / 100);
 
+  const resetPurchaseForm = () => {
+    setEditingPurchaseId(null);
+    setSupplierId('');
+    setInvoiceNumber('');
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    setPurchaseDate(d.toISOString().slice(0, 16));
+    setItems([{ productId: '', quantity: 1, unitCost: 0, unitType: 'PRIMARY', discount: 0, discountPercent: 0, discountType: 'FLAT', focQuantity: 0, schemeNotes: '', showFoc: false }]);
+    setBillDiscount(0);
+    setBillDiscountPercent(0);
+    setBillDiscountType('FLAT');
+    setPaidAmount('0');
+    setNotes('');
+  };
+
+  const handleOpenEditPurchase = (p: any) => {
+    if (!canEditPurchaseBill) return;
+    if (suppliers.length === 0 || products.length === 0) {
+      loadMeta();
+    }
+    const focList: any[] = extractJsonTag(p.notes, 'PURCHASE_FOC') || [];
+    const mappedItems = (p.items || []).map((it: any) => {
+      const qty = Number(it.quantity || 0);
+      const unitCost = Number(it.unitCost || 0);
+      const totalCost = Number(it.totalCost || 0);
+      const itemDisc = Math.max(0, Math.round((qty * unitCost - totalCost) * 100) / 100);
+      const focMatch = focList.find((f: any) => f.productId === it.productId);
+      const focQty = Number(focMatch?.focQuantity || 0);
+      return {
+        productId: it.productId,
+        quantity: qty,
+        unitCost,
+        unitType: (it.unitType === 'SECONDARY' ? 'SECONDARY' : 'PRIMARY') as 'PRIMARY' | 'SECONDARY',
+        discount: itemDisc,
+        discountPercent: 0,
+        discountType: 'FLAT' as const,
+        focQuantity: focQty,
+        schemeNotes: focMatch?.schemeNotes || '',
+        showFoc: focQty > 0,
+      };
+    });
+
+    const d = new Date(p.purchaseDate);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+
+    setEditingPurchaseId(p.id);
+    setSupplierId(p.supplierId || p.supplier?.id || '');
+    setInvoiceNumber(p.invoiceNumber || '');
+    setPurchaseDate(d.toISOString().slice(0, 16));
+    setItems(mappedItems.length > 0 ? mappedItems : [{ productId: '', quantity: 1, unitCost: 0, unitType: 'PRIMARY', discount: 0, discountPercent: 0, discountType: 'FLAT', focQuantity: 0, schemeNotes: '', showFoc: false }]);
+    setBillDiscountType('FLAT');
+    setBillDiscount(Number(p.discount || 0));
+    setBillDiscountPercent(0);
+    setPaidAmount(String(Number(p.paidAmount || 0)));
+    setNotes(cleanPurchaseNotes(p.notes) || '');
+    setOperationError('');
+    setSelectedPurchase(null);
+    setShowModal(true);
+  };
+
   const handleCreatePurchase = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canEditPurchase) {
+    if (editingPurchaseId && !canEditPurchaseBill) {
+      setOperationError('Sirf Admin ya authorized user hi purchase invoice edit kar sakta hai.');
+      return;
+    }
+    if (!editingPurchaseId && !canEditPurchase) {
       setOperationError('Aap ke pas purchase create karne ki permission nahi hai.');
       return;
     }
@@ -384,16 +450,21 @@ export const PurchasesPage: React.FC = () => {
         notes,
       };
 
-      const res = await api.post('/purchases', payload);
+      const res = editingPurchaseId
+        ? await api.put(`/purchases/${editingPurchaseId}/edit`, payload)
+        : await api.post('/purchases', payload);
+
       if (res.data.success) {
+        const savedInv = invoiceNumber;
+        const wasEdit = Boolean(editingPurchaseId);
         setShowModal(false);
-        setInvoiceNumber('');
-        setItems([{ productId: '', quantity: 1, unitCost: 0, unitType: 'PRIMARY', discount: 0, discountPercent: 0, discountType: 'FLAT' }]);
-        setBillDiscount(0);
-        setBillDiscountPercent(0);
-        setPaidAmount('0');
-        setNotes('');
-        setOperationSuccess(`Purchase invoice #${invoiceNumber} successfully record ho gayi aur stock barh gaya.`);
+        resetPurchaseForm();
+        sessionStorage.removeItem('rot_cached_products');
+        setOperationSuccess(
+          wasEdit
+            ? `Purchase invoice #${savedInv} successfully update ho gayi aur stock/supplier ledger re-sync ho gaye.`
+            : `Purchase invoice #${savedInv} successfully record ho gayi aur stock barh gaya.`
+        );
         setOperationError('');
         loadPurchases();
       }
@@ -535,6 +606,7 @@ export const PurchasesPage: React.FC = () => {
         {canEditPurchase && (
           <button
             onClick={() => {
+              resetPurchaseForm();
               if (suppliers.length === 0 || products.length === 0) {
                 loadMeta();
               }
@@ -819,6 +891,27 @@ export const PurchasesPage: React.FC = () => {
                       >
                         <Eye size={13} /> View
                       </button>
+                      {canEditPurchaseBill && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditPurchase(p)}
+                          className="btn btn-sm"
+                          style={{
+                            padding: '4px 8px',
+                            backgroundColor: '#eef2ff',
+                            color: '#4338ca',
+                            border: '1px solid #c7d2fe',
+                            fontWeight: 700,
+                            fontSize: '0.78rem',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px'
+                          }}
+                          title="Edit Purchase Inward Bill (Stock & Supplier Ledger will re-sync)"
+                        >
+                          <Edit size={13} /> Edit
+                        </button>
+                      )}
                       {canEditPurchase && (
                         <button
                           type="button"
@@ -895,15 +988,19 @@ export const PurchasesPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
-                  Record Supplier Purchase / Maal Inward (مال کی وصولی)
+                  {editingPurchaseId
+                    ? 'Edit Purchase Inward Bill (خریداری بل میں ترمیم)'
+                    : 'Record Supplier Purchase / Maal Inward (مال کی وصولی)'}
                 </h2>
                 <p style={{ margin: '3px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
-                  Enter company invoice in Cartons or Loose Pieces. Stock and average purchase cost will auto-synchronize.
+                  {editingPurchaseId
+                    ? 'Modify bill items, quantities, rates or payments. Stock & supplier ledger will automatically re-synchronize.'
+                    : 'Enter company invoice in Cartons or Loose Pieces. Stock and average purchase cost will auto-synchronize.'}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
+                onClick={() => { setShowModal(false); resetPurchaseForm(); }}
                 style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: '#64748b' }}
               >
                 ×
@@ -1538,11 +1635,15 @@ export const PurchasesPage: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                <button type="button" onClick={() => setShowModal(false)} className="btn btn-outline">
+                <button type="button" onClick={() => { setShowModal(false); resetPurchaseForm(); }} className="btn btn-outline">
                   Cancel
                 </button>
                 <button type="submit" disabled={submitting} className="btn btn-primary">
-                  {submitting ? 'Saving...' : 'Post Purchase & Update Stock'}
+                  {submitting
+                    ? 'Saving...'
+                    : editingPurchaseId
+                      ? 'Save Bill Changes & Re-Sync Stock'
+                      : 'Post Purchase & Update Stock'}
                 </button>
               </div>
             </form>
@@ -1876,6 +1977,24 @@ export const PurchasesPage: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {canEditPurchaseBill && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditPurchase(selectedPurchase)}
+                    className="btn btn-sm"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontWeight: 700,
+                      backgroundColor: '#eef2ff',
+                      color: '#4338ca',
+                      border: '1px solid #c7d2fe'
+                    }}
+                  >
+                    <Edit size={15} /> Edit Bill / ترمیم
+                  </button>
+                )}
                 {canEditPurchase && (
                   <button
                     type="button"

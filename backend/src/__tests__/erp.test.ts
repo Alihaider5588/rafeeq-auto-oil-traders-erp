@@ -161,6 +161,26 @@ jest.mock('../utils/prisma', () => {
               mockDb.purchases.push(p);
               return p;
             }),
+            update: jest.fn(async ({ where, data }) => {
+              const idx = mockDb.purchases.findIndex((p: any) => p.id === where.id);
+              if (idx >= 0) {
+                const updated = {
+                  ...mockDb.purchases[idx],
+                  ...data,
+                  supplier: mockDb.suppliers.find((s: any) => s.id === (data.supplierId || mockDb.purchases[idx].supplierId)),
+                  items: (data.items?.create || mockDb.purchases[idx].items || []).map((it: any) => ({
+                    ...it,
+                    product: mockDb.products.find((pr: any) => pr.id === it.productId),
+                  })),
+                };
+                mockDb.purchases[idx] = updated;
+                return updated;
+              }
+              return null;
+            }),
+          },
+          purchaseItem: {
+            deleteMany: jest.fn(async () => ({ count: 1 })),
           },
           purchaseReturn: {
             create: jest.fn(async ({ data }) => {
@@ -214,11 +234,19 @@ jest.mock('../utils/prisma', () => {
               mockDb.stockMovements.push(data);
               return data;
             }),
+            deleteMany: jest.fn(async ({ where }) => {
+              mockDb.stockMovements = mockDb.stockMovements.filter((m: any) => m.referenceId !== where.referenceId);
+              return { count: 1 };
+            }),
           },
           supplierLedger: {
             create: jest.fn(async ({ data }) => {
               mockDb.supplierLedgers.push(data);
               return data;
+            }),
+            deleteMany: jest.fn(async ({ where }) => {
+              mockDb.supplierLedgers = mockDb.supplierLedgers.filter((l: any) => l.referenceId !== where.referenceId);
+              return { count: 1 };
             }),
           },
           customerLedger: {
@@ -231,6 +259,10 @@ jest.mock('../utils/prisma', () => {
             create: jest.fn(async ({ data }) => {
               mockDb.payments.push(data);
               return data;
+            }),
+            deleteMany: jest.fn(async ({ where }) => {
+              mockDb.payments = mockDb.payments.filter((p: any) => p.reference !== where.reference);
+              return { count: 1 };
             }),
           },
         });
@@ -507,5 +539,89 @@ describe('RAFEEQUE OIL TRADERS - SYSTEM VERIFICATION & AUDIT SUITE', () => {
         (l: any) => l.transactionType === 'PURCHASE_RETURN' && Number(l.debit) === 12400
       )
     ).toBe(true);
+  });
+
+  // TEST 11: Edit Purchase Inward is ADMIN-only by default (403 for unpermitted OPERATOR)
+  test('11. Unpermitted operator is blocked (403) from editing purchase inward bills', async () => {
+    const pur = mockDb.purchases[0];
+    const res = await request(app)
+      .put(`/api/purchases/${pur.id}/edit`)
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({
+        supplierId: pur.supplierId,
+        invoiceNumber: pur.invoiceNumber,
+        items: [{ productId: 'prod-001', quantity: 25, unitCost: 6200 }],
+        paidAmount: 0,
+      });
+
+    expect(res.status).toBe(403);
+  });
+
+  // TEST 12: ADMIN (or explicitly permitted user) can edit Purchase Inward & sync stock/payable
+  test('12. Admin edits purchase bill (including without return) and syncs stock & supplier payable', async () => {
+    // Create a clean purchase without returns first
+    const createRes = await request(app)
+      .post('/api/purchases')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        supplierId: 'sup-001',
+        invoiceNumber: 'INV-EDIT-TEST-100',
+        items: [{ productId: 'prod-001', quantity: 10, unitCost: 6000, unitType: 'SECONDARY' }],
+        discount: 0,
+        paidAmount: 10000,
+        paymentMethod: PaymentMethod.CASH,
+      });
+    expect(createRes.status).toBe(201);
+    const createdPur = createRes.body.purchase;
+    const stockAfterCreate = Number(mockDb.products[0].currentStock);
+    const payableAfterCreate = Number(mockDb.suppliers[0].currentPayable);
+
+    // Now ADMIN edits quantity 10 -> 15 at 6000 (netAmount 60000 -> 90000), paidAmount 10000 -> 20000
+    // Expected stock delta: +5; expected remaining delta: (90000 - 20000) - (60000 - 10000) = +20000
+    const editRes = await request(app)
+      .put(`/api/purchases/${createdPur.id}/edit`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        supplierId: 'sup-001',
+        invoiceNumber: 'INV-EDIT-TEST-100-REV',
+        items: [{ productId: 'prod-001', quantity: 15, unitCost: 6000, unitType: 'SECONDARY' }],
+        discount: 0,
+        paidAmount: 20000,
+        paymentMethod: PaymentMethod.CASH,
+      });
+
+    expect(editRes.status).toBe(200);
+    expect(editRes.body.success).toBe(true);
+    expect(Number(mockDb.products[0].currentStock)).toBe(stockAfterCreate + 5);
+    expect(Number(mockDb.suppliers[0].currentPayable)).toBe(payableAfterCreate + 20000);
+
+    // Verify user explicitly granted action:edit_purchase_invoice is also permitted
+    const secret = process.env.JWT_SECRET || 'rafeeque_super_secret_jwt_key_2026';
+    const grantedUser = {
+      id: 'operator-granted-005',
+      username: 'permitted_op',
+      fullName: 'Permitted Operator',
+      role: Role.OPERATOR,
+      permissions: JSON.stringify(['/purchases', 'action:edit_purchase_invoice']),
+      isActive: true,
+    };
+    mockDb.users.push(grantedUser);
+    const grantedToken = jwt.sign({ id: grantedUser.id, username: grantedUser.username, role: Role.OPERATOR }, secret);
+
+    const grantedRes = await request(app)
+      .put(`/api/purchases/${createdPur.id}/edit`)
+      .set('Authorization', `Bearer ${grantedToken}`)
+      .send({
+        supplierId: 'sup-001',
+        invoiceNumber: 'INV-EDIT-TEST-100-REV',
+        items: [{ productId: 'prod-001', quantity: 12, unitCost: 6000, unitType: 'SECONDARY' }],
+        discount: 0,
+        paidAmount: 20000,
+        paymentMethod: PaymentMethod.CASH,
+      });
+
+    expect(grantedRes.status).toBe(200);
+    expect(grantedRes.body.success).toBe(true);
+    expect(Number(mockDb.products[0].currentStock)).toBe(stockAfterCreate + 2);
   });
 });
