@@ -3300,9 +3300,72 @@ export const LedgersPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* 2. PURCHASE INVOICE DETAIL VIEW */}
-                  {selectedEntryDetail.purchase && (
+                  {/* 2. PURCHASE INVOICE DETAIL VIEW (with Revision History Switcher) */}
+                  {selectedEntryDetail.purchase && (() => {
+                    const revs: any[] = selectedEntryDetail.revisions || [];
+                    const activeRevIdx = selectedRevisionIdx !== null && revs[selectedRevisionIdx] ? selectedRevisionIdx : (revs.length > 0 ? revs.length - 1 : -1);
+                    const activeRev = activeRevIdx >= 0 ? revs[activeRevIdx] : null;
+                    const viewingOlder = Boolean(activeRev && !activeRev.isLatest);
+                    const snap = activeRev?.snapshot;
+                    const displayItems = viewingOlder ? (snap?.items || []) : (selectedEntryDetail.purchase.items || []);
+                    const displayTotalAmount = viewingOlder && snap?.totalAmount !== undefined ? snap.totalAmount : selectedEntryDetail.purchase.totalAmount;
+                    const displayDiscount = viewingOlder && snap?.discount !== undefined ? snap.discount : (selectedEntryDetail.purchase.discount || 0);
+                    const displayNetAmount = viewingOlder && snap?.netAmount !== undefined ? snap.netAmount : selectedEntryDetail.purchase.netAmount;
+                    const displayPaidAmount = viewingOlder && snap?.paidAmount !== undefined ? snap.paidAmount : (selectedEntryDetail.purchase.paidAmount || 0);
+                    const displayRemaining = viewingOlder && snap?.remainingAmount !== undefined ? snap.remainingAmount : (selectedEntryDetail.purchase.remainingAmount || 0);
+
+                    return (
                     <div>
+                      {revs.length > 1 && (
+                        <div style={{
+                          backgroundColor: '#fffbeb',
+                          border: '1.5px solid #fcd34d',
+                          borderRadius: '10px',
+                          padding: '12px 14px',
+                          marginBottom: '14px',
+                        }}>
+                          <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#92400e', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                            <span>📜 Purchase Bill Edit History (خریداری بل ترمیم ریکارڈ)</span>
+                            <span style={{ fontSize: '0.73rem', color: '#047857', backgroundColor: '#dcfce7', padding: '2px 8px', borderRadius: '9999px', border: '1px solid #86efac' }}>
+                              ✓ سپلائر کھاتے میں صرف Latest بل شامل ہے
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            {revs.map((rev: any, idx: number) => {
+                              const isSelected = idx === activeRevIdx;
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => setSelectedRevisionIdx(idx)}
+                                  style={{
+                                    padding: '6px 10px',
+                                    borderRadius: '8px',
+                                    border: isSelected ? (rev.isLatest ? '2px solid #059669' : '2px solid #d97706') : '1px solid #cbd5e1',
+                                    backgroundColor: isSelected ? (rev.isLatest ? '#ecfdf5' : '#fef3c7') : '#ffffff',
+                                    color: isSelected ? (rev.isLatest ? '#065f46' : '#92400e') : '#475569',
+                                    cursor: 'pointer',
+                                    fontSize: '0.75rem',
+                                    fontWeight: isSelected ? 800 : 600,
+                                    textAlign: 'left',
+                                  }}
+                                >
+                                  <div>{rev.isLatest ? '✅ ' : idx === 0 ? '📄 ' : '✏️ '}{rev.label}</div>
+                                  <div style={{ fontSize: '0.68rem', opacity: 0.85 }}>
+                                    {formatPakistanDateTime(rev.date)}{rev.editedBy ? ` • ${rev.editedBy}` : ''}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {viewingOlder && (
+                            <div style={{ marginTop: '8px', fontSize: '0.76rem', fontWeight: 700, color: '#b45309' }}>
+                              ⚠️ آپ پرانا ورژن ({activeRev.label}) دیکھ رہے ہیں — سپلائر کے بیلنس میں صرف Latest بل ہی شامل ہے۔
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
                         📥 Purchased Stock Items (کمپنی سے وصول شدہ مال کی تفصیل)
                       </h4>
@@ -3318,26 +3381,30 @@ export const LedgersPage: React.FC = () => {
                           </tr>
                         </thead>
                         <tbody>
-                          {selectedEntryDetail.purchase.items?.map((it: any, idx: number) => {
-                            const pConv = Number(it.product?.conversionFactor) || 1;
+                          {displayItems.map((it: any, idx: number) => {
+                            const pConv = Number(it.product?.conversionFactor || it.conversionFactor) || 1;
                             const isPrimary = it.unitType === 'PRIMARY';
+                            const pName = it.product?.name || it.productName || 'Product';
+                            const pSku = it.product?.sku || it.sku || '';
+                            const pPrimSym = it.product?.primaryUnit?.symbol || it.primaryUnitSymbol || 'Ctn';
+                            const pSecSym = it.product?.unit?.symbol || it.unitSymbol || 'Pcs';
                             return (
                               <tr key={it.id || idx}>
                                 <td style={{ textAlign: 'center', fontWeight: 600 }}>{idx + 1}</td>
                                 <td>
-                                  <div style={{ fontWeight: 700, color: '#0f172a' }}>{it.product?.name}</div>
-                                  {it.product?.sku && (
-                                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>#{it.product.sku}</span>
+                                  <div style={{ fontWeight: 700, color: '#0f172a' }}>{pName}</div>
+                                  {pSku && (
+                                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>#{pSku}</span>
                                   )}
                                 </td>
                                 <td>
                                   {isPrimary ? (
                                     <span className="badge badge-warning" style={{ fontSize: '0.7rem' }}>
-                                      📦 {it.product?.primaryUnit?.symbol || 'Ctn'} ({pConv} {it.product?.unit?.symbol || 'Pcs'})
+                                      📦 {pPrimSym} ({pConv} {pSecSym})
                                     </span>
                                   ) : (
                                     <span className="badge badge-neutral" style={{ fontSize: '0.7rem' }}>
-                                      🧴 {it.product?.unit?.symbol || 'Pcs'}
+                                      🧴 {pSecSym}
                                     </span>
                                   )}
                                 </td>
@@ -3364,42 +3431,43 @@ export const LedgersPage: React.FC = () => {
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Items Subtotal</div>
                           <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                            Rs. {Number(selectedEntryDetail.purchase.totalAmount).toLocaleString()}
+                            Rs. {Number(displayTotalAmount).toLocaleString()}
                           </div>
                         </div>
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Bill Discount</div>
                           <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#dc2626' }}>
-                            - Rs. {Number(selectedEntryDetail.purchase.discount || 0).toLocaleString()}
+                            - Rs. {Number(displayDiscount || 0).toLocaleString()}
                           </div>
                         </div>
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Net Payable</div>
                           <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0f172a' }}>
-                            Rs. {Number(selectedEntryDetail.purchase.netAmount).toLocaleString()}
+                            Rs. {Number(displayNetAmount).toLocaleString()}
                           </div>
                         </div>
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Paid to Supplier</div>
                           <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#059669' }}>
-                            Rs. {Number(selectedEntryDetail.purchase.paidAmount || 0).toLocaleString()}
+                            Rs. {Number(displayPaidAmount || 0).toLocaleString()}
                           </div>
                         </div>
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Payable Balance</div>
                           <div style={{ fontWeight: 900, fontSize: '0.95rem', color: '#d97706' }}>
-                            Rs. {Number(selectedEntryDetail.purchase.remainingAmount || 0).toLocaleString()}
+                            Rs. {Number(displayRemaining || 0).toLocaleString()}
                           </div>
                         </div>
                       </div>
 
-                      {selectedEntryDetail.purchase.notes && (
+                      {selectedEntryDetail.purchase.notes && !viewingOlder && (
                         <div style={{ marginTop: '10px', fontSize: '0.8rem', color: '#475569', fontStyle: 'italic' }}>
                           <b>Note:</b> {selectedEntryDetail.purchase.notes}
                         </div>
                       )}
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {/* 3. PAYMENT RECEIPT / DISBURSEMENT VIEW */}
                   {(selectedEntryDetail.payment || (!selectedEntryDetail.sale && !selectedEntryDetail.purchase && !selectedEntryDetail.purchaseReturn)) && (

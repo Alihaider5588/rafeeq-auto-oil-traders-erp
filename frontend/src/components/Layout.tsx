@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -27,7 +27,10 @@ import {
   Menu,
   X,
   Volume2,
-  VolumeX
+  VolumeX,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronRight
 } from 'lucide-react';
 import { SyncButton } from './SyncButton';
 import { initGlobalAudioListeners, isSoundEnabled, toggleSound } from '../utils/soundEffects';
@@ -49,6 +52,44 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('rot_sidebar_collapsed') === 'true';
+  });
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  const hoverTimerRef = useRef<number | null>(null);
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('rot_sidebar_collapsed', String(next));
+      if (!next) setSidebarHovered(false);
+      return next;
+    });
+  };
+
+  const handleSidebarMouseEnter = () => {
+    if (hoverTimerRef.current) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    if (sidebarCollapsed) {
+      setSidebarHovered(true);
+    }
+  };
+
+  const handleSidebarMouseLeave = () => {
+    if (!sidebarCollapsed) return;
+    hoverTimerRef.current = window.setTimeout(() => {
+      setSidebarHovered(false);
+    }, 160);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
+    };
+  }, []);
   const [showPassModal, setShowPassModal] = useState(false);
   const [currentPass, setCurrentPass] = useState('');
   const [newPass, setNewPass] = useState('');
@@ -129,8 +170,28 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         />
       )}
 
+      {/* Desktop Left-Edge Auto-Open Trigger Strip when Sidebar is Collapsed */}
+      {sidebarCollapsed && !sidebarHovered && (
+        <div
+          className="sidebar-trigger-strip"
+          onMouseEnter={handleSidebarMouseEnter}
+          onClick={toggleSidebarCollapse}
+          role="button"
+          tabIndex={0}
+          title="Mouse layein menu khul jaye ga (Click to pin open)"
+        >
+          <div className="sidebar-trigger-pill">
+            <ChevronRight size={14} />
+          </div>
+        </div>
+      )}
+
       {/* Sidebar */}
-      <aside className={`sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
+      <aside
+        className={`sidebar ${mobileMenuOpen ? 'mobile-open' : ''} ${sidebarCollapsed ? 'desktop-collapsed' : ''} ${sidebarHovered ? 'desktop-hover-open' : ''}`}
+        onMouseEnter={handleSidebarMouseEnter}
+        onMouseLeave={handleSidebarMouseLeave}
+      >
         {/* Brand header */}
         <div style={{
           padding: '18px 16px',
@@ -161,6 +222,28 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               </div>
             </div>
           </div>
+
+          {/* Desktop Collapse / Pin Button */}
+          <button
+            type="button"
+            onClick={toggleSidebarCollapse}
+            className="desktop-sidebar-toggle"
+            style={{
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid rgba(255,255,255,0.12)',
+              color: sidebarCollapsed ? '#f59e0b' : '#94a3b8',
+              padding: '6px',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'all 0.2s ease',
+            }}
+            title={sidebarCollapsed ? 'Pin Sidebar Open (Hamesha Khuli Rakhein)' : 'Hide Sidebar (Band Karein - Mouse se auto open hogi)'}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
 
           <button
             onClick={() => setMobileMenuOpen(false)}
@@ -455,6 +538,29 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {/* Top Header */}
         <header className="topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            {/* Desktop Sidebar Pin/Collapse Button */}
+            <button
+              type="button"
+              onClick={toggleSidebarCollapse}
+              onMouseEnter={() => sidebarCollapsed && handleSidebarMouseEnter()}
+              className="desktop-sidebar-toggle"
+              style={{
+                background: sidebarCollapsed ? '#fef3c7' : '#f1f5f9',
+                border: `1px solid ${sidebarCollapsed ? '#f59e0b' : '#cbd5e1'}`,
+                padding: '8px',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: sidebarCollapsed ? '#b45309' : '#0f172a',
+                transition: 'all 0.2s ease',
+              }}
+              title={sidebarCollapsed ? 'Open / Pin Sidebar (Side menu band hai - mouse layein ya click karein)' : 'Collapse Sidebar (Side menu band karein)'}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </button>
+
             {/* Mobile Hamburger Button */}
             <button
               onClick={() => setMobileMenuOpen(true)}
@@ -517,22 +623,23 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 color: soundActive ? '#059669' : '#64748b',
                 border: `1px solid ${soundActive ? '#a7f3d0' : '#e2e8f0'}`,
                 borderRadius: '9999px',
-                padding: '4px 10px',
-                fontSize: '0.74rem',
+                padding: '6px 12px',
+                fontSize: '0.75rem',
                 fontWeight: 700,
                 cursor: 'pointer',
                 transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                boxShadow: soundActive ? '0 1px 3px rgba(16, 185, 129, 0.12)' : 'none'
+                boxShadow: soundActive ? '0 1px 3px rgba(16, 185, 129, 0.12)' : 'none',
+                touchAction: 'manipulation',
               }}
-              title={soundActive ? 'Sound feedback active (Click to mute)' : 'Sound feedback muted (Click to enable)'}
+              title={soundActive ? 'Touch & Click Sound active (Tap to mute)' : 'Sound muted (Tap to enable)'}
             >
-              {soundActive ? <Volume2 size={13} color="#059669" /> : <VolumeX size={13} color="#94a3b8" />}
-              <span>{soundActive ? 'Audio Feedback' : 'Muted'}</span>
+              {soundActive ? <Volume2 size={14} color="#059669" /> : <VolumeX size={14} color="#94a3b8" />}
+              <span className="audio-pill-label">{soundActive ? 'Audio Feedback' : 'Muted'}</span>
             </button>
 
             <SyncButton />
 
-            <div style={{
+            <div className="topbar-date" style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',

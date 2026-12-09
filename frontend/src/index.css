@@ -111,6 +111,12 @@ code, pre, .font-mono {
   background: #94a3b8;
 }
 
+/* Touch-first ergonomics & crisp responsiveness */
+button, a, .btn, [role="button"], select, label, input[type="checkbox"], input[type="radio"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(245, 158, 11, 0.14);
+}
+
 /* Layout Utilities */
 .app-container {
   display: flex;
@@ -120,12 +126,69 @@ code, pre, .font-mono {
 
 .sidebar {
   width: 260px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
   background-color: var(--secondary);
   color: #f8fafc;
   display: flex;
   flex-direction: column;
-  transition: all 0.3s ease;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease;
   flex-shrink: 0;
+  z-index: 50;
+}
+
+@media (min-width: 769px) {
+  .sidebar.desktop-collapsed {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: 260px;
+    z-index: 1100;
+    transform: translateX(-100%);
+    pointer-events: none;
+    box-shadow: none;
+  }
+
+  .sidebar.desktop-collapsed.desktop-hover-open {
+    transform: translateX(0);
+    pointer-events: auto;
+    box-shadow: 12px 0 38px rgba(10, 14, 26, 0.55);
+  }
+
+  .sidebar-trigger-strip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 18px;
+    z-index: 1090;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    background: linear-gradient(90deg, rgba(10, 14, 26, 0.92) 0%, rgba(10, 14, 26, 0.35) 55%, transparent 100%);
+    cursor: pointer;
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+
+  .sidebar-trigger-strip:hover {
+    width: 24px;
+    background: linear-gradient(90deg, rgba(10, 14, 26, 0.98) 0%, rgba(217, 119, 6, 0.28) 70%, transparent 100%);
+  }
+
+  .sidebar-trigger-pill {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #0a0e1a;
+    width: 18px;
+    height: 44px;
+    border-radius: 0 10px 10px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 2px 0 12px rgba(245, 158, 11, 0.45);
+    font-weight: 800;
+  }
 }
 
 .main-content {
@@ -434,6 +497,11 @@ table.data-table tbody tr:hover {
     transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
+  .desktop-sidebar-toggle,
+  .sidebar-trigger-strip {
+    display: none !important;
+  }
+
   .sidebar.mobile-open {
     left: 0;
   }
@@ -504,7 +572,11 @@ table.data-table tbody tr:hover {
 
   /* Touch-friendly buttons and controls */
   .btn {
-    min-height: 38px;
+    min-height: 42px;
+  }
+
+  .audio-pill-label {
+    font-size: 0.72rem;
   }
 
   /* Public website header on mobile */
@@ -514,6 +586,13 @@ table.data-table tbody tr:hover {
 
   .mobile-nav-toggle {
     display: inline-flex !important;
+  }
+}
+
+/* Fix mobile-nav-toggle only showing on ERP topbar under 768px while public website uses 900px */
+@media (min-width: 769px) and (max-width: 900px) {
+  .topbar .mobile-nav-toggle {
+    display: none !important;
   }
 }
 

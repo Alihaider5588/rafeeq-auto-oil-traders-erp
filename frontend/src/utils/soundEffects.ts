@@ -5,6 +5,9 @@
 
 let audioCtx: AudioContext | null = null;
 let soundEnabled = true;
+let listenersInitialized = false;
+let audioUnlocked = false;
+let lastInteractiveSoundAt = 0;
 
 // Check localStorage preference
 if (typeof window !== 'undefined') {
@@ -26,6 +29,7 @@ export const setSoundEnabled = (enabled: boolean): void => {
 export const toggleSound = (): boolean => {
   setSoundEnabled(!soundEnabled);
   if (soundEnabled) {
+    unlockAudioContext();
     playClickSound();
   }
   return soundEnabled;
@@ -45,6 +49,27 @@ const getAudioContext = (): AudioContext | null => {
     return audioCtx;
   } catch {
     return null;
+  }
+};
+
+/**
+ * Unlocks Web Audio on iOS/Android/Windows Touch browsers during direct touch gesture.
+ */
+export const unlockAudioContext = (): void => {
+  const ctx = getAudioContext();
+  if (!ctx || audioUnlocked) return;
+  try {
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+    audioUnlocked = true;
+  } catch {
+    // Ignore unlock failures on restricted environments
   }
 };
 
@@ -257,18 +282,20 @@ export const playSuccessSound = (): void => {
 };
 
 /**
- * Automatic global click listener installer:
- * Intercepts clicks on buttons, links, tabs, and print actions throughout the entire software.
+ * Automatic global click & touch listener installer:
+ * Intercepts pointerdown/touchstart and clicks on buttons, links, tabs, toggles, and print actions.
  */
 export const initGlobalAudioListeners = (): void => {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || listenersInitialized) return;
+  listenersInitialized = true;
 
-  // Safely hook window.print to play authentic receipt print sound
+  // Safely hook window.print once to play authentic receipt print sound
   try {
     if (typeof window.print === 'function') {
       const nativePrint = window.print.bind(window);
       window.print = function () {
         try {
+          unlockAudioContext();
           playPrintSound();
         } catch {}
         return nativePrint();
@@ -278,39 +305,73 @@ export const initGlobalAudioListeners = (): void => {
     console.debug('Failed to wrap window.print', err);
   }
 
-  // Delegated click listener on document
+  const handleInteractiveEvent = (target: HTMLElement | null) => {
+    try {
+      unlockAudioContext();
+      if (!target || !soundEnabled) return;
+
+      const clickable = target.closest(
+        'button, a, select, label, [role="tab"], [role="button"], .btn, .tab-btn, .sidebar-trigger-strip, input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"]'
+      );
+      if (!clickable) return;
+
+      const now = Date.now();
+      if (now - lastInteractiveSoundAt < 110) return;
+      lastInteractiveSoundAt = now;
+
+      const text = (clickable.textContent || '').toLowerCase();
+      const title = (clickable.getAttribute('title') || '').toLowerCase();
+      const isPrint =
+        text.includes('print') ||
+        title.includes('print') ||
+        text.includes('پرنٹ') ||
+        clickable.classList.contains('print-btn');
+
+      if (isPrint) {
+        playPrintSound();
+      } else {
+        const isTab =
+          Boolean(clickable.closest('.sidebar nav')) ||
+          clickable.getAttribute('role') === 'tab' ||
+          clickable.classList.contains('tab') ||
+          clickable.classList.contains('tab-btn');
+        if (isTab) {
+          playTabSound();
+        } else {
+          playClickSound();
+        }
+      }
+    } catch (e) {
+      console.debug('Audio interaction handler error:', e);
+    }
+  };
+
+  // Immediate unlock + sound on touch/pointer tap (fixes mobile & touchscreen lag/silence)
+  document.addEventListener(
+    'touchstart',
+    () => {
+      unlockAudioContext();
+    },
+    { passive: true, capture: true }
+  );
+
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+        handleInteractiveEvent(e.target as HTMLElement | null);
+      }
+    },
+    { passive: true, capture: true }
+  );
+
+  // Delegated click listener for mouse & keyboard accessibility
   document.addEventListener(
     'click',
     (e) => {
-      try {
-        const target = e.target as HTMLElement | null;
-        if (!target) return;
-
-        // Check if target or parent is a clickable element
-        const clickable = target.closest('button, a, select, [role="tab"], .btn, input[type="button"], input[type="submit"]');
-        if (!clickable) return;
-
-        // Check if this action is a print trigger
-        const text = (clickable.textContent || '').toLowerCase();
-        const title = (clickable.getAttribute('title') || '').toLowerCase();
-        const isPrint = text.includes('print') || title.includes('print') || text.includes('پرنٹ') || clickable.classList.contains('print-btn');
-
-        if (isPrint) {
-          playPrintSound();
-        } else {
-          // Check if it's a tab or sidebar link
-          const isTab = clickable.closest('.sidebar nav') || clickable.getAttribute('role') === 'tab' || clickable.classList.contains('tab');
-          if (isTab) {
-            playTabSound();
-          } else {
-            playClickSound();
-          }
-        }
-      } catch (e) {
-        console.debug('Audio click handler error:', e);
-      }
+      handleInteractiveEvent(e.target as HTMLElement | null);
     },
-    { passive: true }
+    { passive: true, capture: true }
   );
 };
 

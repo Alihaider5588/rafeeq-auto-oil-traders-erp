@@ -173,6 +173,228 @@ export const getPurchaseById = async (req: AuthenticatedRequest, res: Response):
   }
 };
 
+interface ProcessedPurchaseItem {
+  productId: string;
+  quantity: number;
+  focQuantity: number;
+  baseFocQuantity: number;
+  unitType: string;
+  baseQuantity: number;
+  paidBaseQuantity: number;
+  unitCost: number;
+  totalCost: number;
+  baseUnitCost: number;
+  productName: string;
+  sku: string;
+  unitSymbol: string;
+  primaryUnitSymbol: string;
+  conversionFactor: number;
+  schemeNotes: string;
+}
+
+/**
+ * Shared computation helper for both creating and editing purchase inward bills.
+ */
+async function computePurchaseItemsAndTotals(data: z.infer<typeof purchaseSchema>): Promise<{
+  error?: { status: number; message: string };
+  totalItemsCost: number;
+  billDiscount: number;
+  netAmount: number;
+  remainingAmount: number;
+  finalPurchaseNotes: string;
+  processedItems: ProcessedPurchaseItem[];
+  baseQtyByProduct: Record<string, number>;
+}> {
+  let totalItemsCost = 0;
+  const processedItems: ProcessedPurchaseItem[] = [];
+  const baseQtyByProduct: Record<string, number> = {};
+
+  for (const item of data.items) {
+    const prod = await prisma.product.findUnique({
+      where: { id: item.productId },
+      include: { unit: true, primaryUnit: true },
+    });
+    if (!prod) {
+      return {
+        error: { status: 404, message: `Product ${item.productId} not found` },
+        totalItemsCost: 0,
+        billDiscount: 0,
+        netAmount: 0,
+        remainingAmount: 0,
+        finalPurchaseNotes: '',
+        processedItems: [],
+        baseQtyByProduct: {},
+      };
+    }
+
+    const unitType = item.unitType === 'PRIMARY' ? 'PRIMARY' : 'SECONDARY';
+    const conversionFactor = Number(prod.conversionFactor || 1);
+    const paidBaseQuantity = unitType === 'PRIMARY' ? item.quantity * conversionFactor : item.quantity;
+    const baseFocQuantity = unitType === 'PRIMARY' ? (Number(item.focQuantity) || 0) * conversionFactor : (Number(item.focQuantity) || 0);
+    const totalBaseQuantity = paidBaseQuantity + baseFocQuantity;
+
+    const grossCost = item.quantity * item.unitCost;
+    let itemDiscount = Number(item.discount || 0);
+    if (item.discountPercent && item.discountPercent > 0) {
+      itemDiscount = (grossCost * item.discountPercent) / 100;
+    }
+    const totalCost = Math.max(0, grossCost - itemDiscount);
+    const effectiveUnitCost = item.quantity > 0 ? totalCost / item.quantity : item.unitCost;
+    const baseUnitCost = unitType === 'PRIMARY' ? effectiveUnitCost / conversionFactor : effectiveUnitCost;
+
+    totalItemsCost += totalCost;
+    baseQtyByProduct[prod.id] = (baseQtyByProduct[prod.id] || 0) + totalBaseQuantity;
+
+    processedItems.push({
+      productId: prod.id,
+      quantity: item.quantity,
+      focQuantity: Number(item.focQuantity || 0),
+      baseFocQuantity,
+      unitType,
+      baseQuantity: totalBaseQuantity,
+      paidBaseQuantity,
+      unitCost: item.unitCost,
+      totalCost,
+      baseUnitCost,
+      productName: prod.name,
+      sku: prod.sku || '',
+      unitSymbol: prod.unit?.symbol || 'Pcs',
+      primaryUnitSymbol: prod.primaryUnit?.symbol || 'Ctn',
+      conversionFactor,
+      schemeNotes: item.schemeNotes || '',
+    });
+  }
+
+  let billDiscount = Number(data.discount || 0);
+  if (data.discountPercent && data.discountPercent > 0) {
+    billDiscount = (totalItemsCost * data.discountPercent) / 100;
+  }
+  const netAmount = Math.max(0, totalItemsCost - billDiscount + data.tax);
+  const remainingAmount = netAmount - data.paidAmount;
+
+  const focSummary = processedItems
+    .filter((it) => it.focQuantity > 0)
+    .map((it) => ({
+      productId: it.productId,
+      productName: it.productName,
+      focQuantity: it.focQuantity,
+      baseFocQuantity: it.baseFocQuantity,
+      unitType: it.unitType,
+      schemeNotes: it.schemeNotes,
+    }));
+  let finalPurchaseNotes = (data.notes || '').replace(/\[PURCHASE_FOC:.*?\]\s*/g, '').trim();
+  if (focSummary.length > 0) {
+    finalPurchaseNotes = `[PURCHASE_FOC:${JSON.stringify(focSummary)}] ${finalPurchaseNotes}`.trim();
+  }
+
+  return {
+    totalItemsCost,
+    billDiscount,
+    netAmount,
+    remainingAmount,
+    finalPurchaseNotes,
+    processedItems,
+    baseQtyByProduct,
+  };
+}
+
+/**
+ * Shared stock, batch-pricing, FOC-meta, and StockMovement applicator inside a transaction.
+ */
+async function applyPurchaseItemsToInventory(
+  tx: Prisma.TransactionClient,
+  params: {
+    purchaseId: string;
+    invoiceNumber: string;
+    supplierName: string;
+    effectiveDate: Date;
+    processedItems: ProcessedPurchaseItem[];
+    isEdit?: boolean;
+  }
+): Promise<void> {
+  const { purchaseId, invoiceNumber, supplierName, effectiveDate, processedItems, isEdit } = params;
+
+  for (const item of processedItems) {
+    const existingProd = await tx.product.findUnique({
+      where: { id: item.productId },
+      select: { currentStock: true, purchasePrice: true, specifications: true },
+    });
+    if (!existingProd) continue;
+
+    const prevStock = Number(existingProd.currentStock);
+    const newStock = prevStock + item.baseQuantity;
+    const prevCost = Number(existingProd.purchasePrice || 0);
+    const newCost = item.baseUnitCost;
+
+    let updatedSpecs = (existingProd.specifications || '').replace(/\[BATCH_PRICING:.*?\]\s*/g, '').trim();
+
+    if (prevCost > 0 && Math.abs(newCost - prevCost) >= 0.5) {
+      const costDiff = Number((newCost - prevCost).toFixed(2));
+      const status = costDiff < 0 ? 'CHEAPER' : 'EXPENSIVE';
+      const batchMeta = {
+        prevCost,
+        newCost,
+        diff: Math.abs(costDiff),
+        status,
+        batchQty: item.paidBaseQuantity,
+        remainingBatchQty: item.paidBaseQuantity,
+        invoiceNumber,
+        supplierName,
+        purchaseDate: effectiveDate.toISOString(),
+      };
+      updatedSpecs = `[BATCH_PRICING:${JSON.stringify(batchMeta)}] ${updatedSpecs}`.trim();
+    }
+
+    let focAvailable = 0;
+    if (updatedSpecs.includes('[FOC_META:')) {
+      const matchFoc = updatedSpecs.match(/\[FOC_META:(.*?)\]/);
+      if (matchFoc) {
+        try {
+          const parsedFoc = JSON.parse(matchFoc[1]);
+          focAvailable = Number(parsedFoc.available || 0);
+        } catch (e) {}
+      }
+      updatedSpecs = updatedSpecs.replace(/\[FOC_META:.*?\]\s*/g, '').trim();
+    }
+
+    if (item.baseFocQuantity > 0 || focAvailable > 0) {
+      const newFocTotal = focAvailable + item.baseFocQuantity;
+      if (newFocTotal > 0) {
+        const focMeta = {
+          available: newFocTotal,
+          lastReceivedFoc: item.baseFocQuantity,
+          lastSupplier: supplierName,
+          lastDate: effectiveDate.toISOString(),
+          schemeNotes: item.schemeNotes || 'Supplier Scheme Bonus',
+        };
+        updatedSpecs = `[FOC_META:${JSON.stringify(focMeta)}] ${updatedSpecs}`.trim();
+      }
+    }
+
+    await tx.product.update({
+      where: { id: item.productId },
+      data: {
+        currentStock: new Prisma.Decimal(newStock),
+        purchasePrice: new Prisma.Decimal(item.baseUnitCost),
+        specifications: updatedSpecs || null,
+      },
+    });
+
+    const focDesc = item.baseFocQuantity > 0 ? ` + ${item.focQuantity} ${item.unitType} (FOC Scheme Free)` : '';
+    await tx.stockMovement.create({
+      data: {
+        productId: item.productId,
+        movementType: MovementType.PURCHASE,
+        quantity: new Prisma.Decimal(item.baseQuantity),
+        previousStock: new Prisma.Decimal(prevStock),
+        newStock: new Prisma.Decimal(newStock),
+        referenceId: purchaseId,
+        description: `Purchase Inward Inv #${invoiceNumber} (${isEdit ? 'Edited: ' : ''}${item.quantity} ${item.unitType} paid${focDesc})`,
+      },
+    });
+  }
+}
+
 export const createPurchase = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const parsed = purchaseSchema.safeParse(req.body);
@@ -183,10 +405,11 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
 
     const data = parsed.data;
     const userId = req.user!.id;
+    const trimmedInvoiceNumber = data.invoiceNumber.trim();
 
     // Check duplicate invoice
     const existing = await prisma.purchase.findUnique({
-      where: { invoiceNumber: data.invoiceNumber.trim() },
+      where: { invoiceNumber: trimmedInvoiceNumber },
     });
     if (existing) {
       res.status(400).json({ success: false, message: 'Purchase invoice number already exists' });
@@ -199,101 +422,22 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
-    // Calculate item costs and base quantities
-    let totalItemsCost = 0;
-    const processedItems: Array<{
-      productId: string;
-      quantity: number;
-      focQuantity: number;
-      baseFocQuantity: number;
-      unitType: string;
-      baseQuantity: number;
-      paidBaseQuantity: number;
-      unitCost: number;
-      totalCost: number;
-      baseUnitCost: number;
-      prevStock: number;
-      newStock: number;
-      productName: string;
-      schemeNotes: string;
-    }> = [];
-
-    for (const item of data.items) {
-      const prod = await prisma.product.findUnique({
-        where: { id: item.productId },
-        include: { unit: true, primaryUnit: true },
-      });
-      if (!prod) {
-        res.status(404).json({ success: false, message: `Product ${item.productId} not found` });
-        return;
-      }
-
-      const unitType = item.unitType === 'PRIMARY' ? 'PRIMARY' : 'SECONDARY';
-      const conversionFactor = Number(prod.conversionFactor || 1);
-      const paidBaseQuantity = unitType === 'PRIMARY' ? item.quantity * conversionFactor : item.quantity;
-      const baseFocQuantity = unitType === 'PRIMARY' ? (Number(item.focQuantity) || 0) * conversionFactor : (Number(item.focQuantity) || 0);
-      const totalBaseQuantity = paidBaseQuantity + baseFocQuantity;
-      
-      const grossCost = item.quantity * item.unitCost;
-      let itemDiscount = Number(item.discount || 0);
-      if (item.discountPercent && item.discountPercent > 0) {
-        itemDiscount = (grossCost * item.discountPercent) / 100;
-      }
-      const totalCost = Math.max(0, grossCost - itemDiscount);
-      const effectiveUnitCost = item.quantity > 0 ? totalCost / item.quantity : item.unitCost;
-      const baseUnitCost = unitType === 'PRIMARY' ? effectiveUnitCost / conversionFactor : effectiveUnitCost;
-
-      totalItemsCost += totalCost;
-
-      const prevStock = Number(prod.currentStock);
-      const newStock = prevStock + totalBaseQuantity;
-
-      processedItems.push({
-        productId: prod.id,
-        quantity: item.quantity,
-        focQuantity: Number(item.focQuantity || 0),
-        baseFocQuantity,
-        unitType,
-        baseQuantity: totalBaseQuantity,
-        paidBaseQuantity,
-        unitCost: item.unitCost,
-        totalCost,
-        baseUnitCost,
-        prevStock,
-        newStock,
-        productName: prod.name,
-        schemeNotes: item.schemeNotes || '',
-      });
+    const calc = await computePurchaseItemsAndTotals(data);
+    if (calc.error) {
+      res.status(calc.error.status).json({ success: false, message: calc.error.message });
+      return;
     }
 
-    let billDiscount = Number(data.discount || 0);
-    if (data.discountPercent && data.discountPercent > 0) {
-      billDiscount = (totalItemsCost * data.discountPercent) / 100;
-    }
-    const netAmount = Math.max(0, totalItemsCost - billDiscount + data.tax);
-    const remainingAmount = netAmount - data.paidAmount;
-
-    // FOC notes summary
-    const focSummary = processedItems.filter(it => it.focQuantity > 0).map(it => ({
-      productId: it.productId,
-      productName: it.productName,
-      focQuantity: it.focQuantity,
-      baseFocQuantity: it.baseFocQuantity,
-      unitType: it.unitType,
-      schemeNotes: it.schemeNotes,
-    }));
-    let finalPurchaseNotes = data.notes || '';
-    if (focSummary.length > 0) {
-      finalPurchaseNotes = `[PURCHASE_FOC:${JSON.stringify(focSummary)}] ${finalPurchaseNotes}`.trim();
-    }
+    const { totalItemsCost, billDiscount, netAmount, remainingAmount, finalPurchaseNotes, processedItems } = calc;
+    const effectiveDate = data.purchaseDate ? new Date(data.purchaseDate) : new Date();
 
     const result = await prisma.$transaction(async (tx) => {
       // 1. Create Purchase record
       const purchase = await tx.purchase.create({
         data: {
-          invoiceNumber: data.invoiceNumber.trim(),
+          invoiceNumber: trimmedInvoiceNumber,
           supplierId: data.supplierId,
-          purchaseDate: data.purchaseDate ? new Date(data.purchaseDate) : new Date(),
+          purchaseDate: effectiveDate,
           totalAmount: new Prisma.Decimal(totalItemsCost),
           discount: new Prisma.Decimal(billDiscount),
           tax: new Prisma.Decimal(data.tax),
@@ -317,85 +461,15 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
         include: { items: true },
       });
 
-      // 2. Automatically Increase Stock using BASE QUANTITY & Track Batch Pricing Variance & FOC Stock
-      for (const item of processedItems) {
-        const existingProd = await tx.product.findUnique({
-          where: { id: item.productId },
-          select: { purchasePrice: true, specifications: true },
-        });
-
-        const prevCost = Number(existingProd?.purchasePrice || 0);
-        const newCost = item.baseUnitCost;
-        let updatedSpecs = existingProd?.specifications || '';
-        // Clean existing BATCH_PRICING tag
-        updatedSpecs = updatedSpecs.replace(/\[BATCH_PRICING:.*?\]\s*/g, '').trim();
-
-        if (prevCost > 0 && Math.abs(newCost - prevCost) >= 0.5) {
-          const costDiff = Number((newCost - prevCost).toFixed(2));
-          const status = costDiff < 0 ? 'CHEAPER' : 'EXPENSIVE';
-          const batchMeta = {
-            prevCost,
-            newCost,
-            diff: Math.abs(costDiff),
-            status, // 'CHEAPER' or 'EXPENSIVE'
-            batchQty: item.paidBaseQuantity,
-            remainingBatchQty: item.paidBaseQuantity,
-            invoiceNumber: data.invoiceNumber.trim(),
-            supplierName: supplier.companyName,
-            purchaseDate: new Date().toISOString(),
-          };
-          updatedSpecs = `[BATCH_PRICING:${JSON.stringify(batchMeta)}] ${updatedSpecs}`.trim();
-        }
-
-        // Track FOC Scheme units in FOC_META tag
-        let focAvailable = 0;
-        if (updatedSpecs.includes('[FOC_META:')) {
-          const matchFoc = updatedSpecs.match(/\[FOC_META:(.*?)\]/);
-          if (matchFoc) {
-            try {
-              const parsedFoc = JSON.parse(matchFoc[1]);
-              focAvailable = Number(parsedFoc.available || 0);
-            } catch (e) {}
-          }
-          updatedSpecs = updatedSpecs.replace(/\[FOC_META:.*?\]\s*/g, '').trim();
-        }
-
-        if (item.baseFocQuantity > 0 || focAvailable > 0) {
-          const newFocTotal = focAvailable + item.baseFocQuantity;
-          if (newFocTotal > 0) {
-            const focMeta = {
-              available: newFocTotal,
-              lastReceivedFoc: item.baseFocQuantity,
-              lastSupplier: supplier.companyName,
-              lastDate: new Date().toISOString(),
-              schemeNotes: item.schemeNotes || 'Supplier Scheme Bonus',
-            };
-            updatedSpecs = `[FOC_META:${JSON.stringify(focMeta)}] ${updatedSpecs}`.trim();
-          }
-        }
-
-        await tx.product.update({
-          where: { id: item.productId },
-          data: {
-            currentStock: new Prisma.Decimal(item.newStock),
-            purchasePrice: new Prisma.Decimal(item.baseUnitCost), // Track per base unit cost
-            specifications: updatedSpecs || null,
-          },
-        });
-
-        const focDesc = item.baseFocQuantity > 0 ? ` + ${item.focQuantity} ${item.unitType} (FOC Scheme Free)` : '';
-        await tx.stockMovement.create({
-          data: {
-            productId: item.productId,
-            movementType: MovementType.PURCHASE,
-            quantity: new Prisma.Decimal(item.baseQuantity),
-            previousStock: new Prisma.Decimal(item.prevStock),
-            newStock: new Prisma.Decimal(item.newStock),
-            referenceId: purchase.id,
-            description: `Purchase Inward Inv #${data.invoiceNumber} (${item.quantity} ${item.unitType} paid${focDesc})`,
-          },
-        });
-      }
+      // 2. Increase stock, track batch pricing & FOC scheme metadata, and write StockMovement logs
+      await applyPurchaseItemsToInventory(tx, {
+        purchaseId: purchase.id,
+        invoiceNumber: trimmedInvoiceNumber,
+        supplierName: supplier.companyName,
+        effectiveDate,
+        processedItems,
+        isEdit: false,
+      });
 
       // 3. Update Supplier Ledger & Current Payable
       const currentPayable = Number(supplier.currentPayable);
@@ -412,14 +486,13 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
           date: purchase.purchaseDate,
           transactionType: TransactionType.PURCHASE_INVOICE,
           referenceId: purchase.id,
-          description: `Purchase Bill #${data.invoiceNumber}`,
+          description: `Purchase Bill #${trimmedInvoiceNumber}`,
           debit: new Prisma.Decimal(0),
           credit: new Prisma.Decimal(netAmount),
           runningBalance: new Prisma.Decimal(currentPayable + netAmount),
         },
       });
 
-      // If payment was paid:
       if (data.paidAmount > 0) {
         await tx.supplierLedger.create({
           data: {
@@ -427,7 +500,7 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
             date: purchase.purchaseDate,
             transactionType: TransactionType.SUPPLIER_PAYMENT,
             referenceId: purchase.id,
-            description: `Payment for Bill #${data.invoiceNumber} (${data.paymentMethod})`,
+            description: `Payment for Bill #${trimmedInvoiceNumber} (${data.paymentMethod})`,
             debit: new Prisma.Decimal(data.paidAmount),
             credit: new Prisma.Decimal(0),
             runningBalance: new Prisma.Decimal(newPayable),
@@ -440,8 +513,8 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
             supplierId: supplier.id,
             amount: new Prisma.Decimal(data.paidAmount),
             paymentMethod: data.paymentMethod,
-            reference: data.invoiceNumber,
-            notes: `Paid on inward bill #${data.invoiceNumber}`,
+            reference: trimmedInvoiceNumber,
+            notes: `Paid on inward bill #${trimmedInvoiceNumber}`,
             recordedById: userId,
           },
         });
@@ -458,7 +531,7 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
       entityType: 'PURCHASE',
       entityId: result.id,
       details: {
-        invoiceNumber: data.invoiceNumber,
+        invoiceNumber: trimmedInvoiceNumber,
         supplier: supplier.companyName,
         netAmount,
         paidAmount: data.paidAmount,
@@ -499,7 +572,11 @@ export const editPurchase = async (req: AuthenticatedRequest, res: Response): Pr
     const existingPurchase = await prisma.purchase.findUnique({
       where: { id },
       include: {
-        items: true,
+        items: {
+          include: {
+            product: { include: { unit: true, primaryUnit: true } },
+          },
+        },
         supplier: true,
         purchaseReturns: { include: { items: true } },
       },
@@ -542,7 +619,7 @@ export const editPurchase = async (req: AuthenticatedRequest, res: Response): Pr
     for (const pr of existingPurchase.purchaseReturns || []) {
       for (const pri of pr.items || []) {
         const origItem = existingPurchase.items.find((pi) => pi.productId === pri.productId);
-        const prod = await prisma.product.findUnique({ where: { id: pri.productId } });
+        const prod = origItem?.product || (await prisma.product.findUnique({ where: { id: pri.productId } }));
         const conv = Number(prod?.conversionFactor || 1);
         const retBase = origItem?.unitType === 'PRIMARY' ? Number(pri.quantity) * conv : Number(pri.quantity);
         returnedBaseByProd[pri.productId] = (returnedBaseByProd[pri.productId] || 0) + retBase;
@@ -567,70 +644,16 @@ export const editPurchase = async (req: AuthenticatedRequest, res: Response): Pr
       }
     }
 
-    let totalItemsCost = 0;
-    const processedItems: Array<{
-      productId: string;
-      quantity: number;
-      focQuantity: number;
-      baseFocQuantity: number;
-      unitType: string;
-      baseQuantity: number;
-      paidBaseQuantity: number;
-      unitCost: number;
-      totalCost: number;
-      baseUnitCost: number;
-      productName: string;
-      schemeNotes: string;
-    }> = [];
-
-    const newBaseQtyByProd: Record<string, number> = {};
-
-    for (const item of data.items) {
-      const prod = await prisma.product.findUnique({
-        where: { id: item.productId },
-        include: { unit: true, primaryUnit: true },
-      });
-      if (!prod) {
-        res.status(404).json({ success: false, message: `Product ${item.productId} not found` });
-        return;
-      }
-
-      const unitType = item.unitType === 'PRIMARY' ? 'PRIMARY' : 'SECONDARY';
-      const conversionFactor = Number(prod.conversionFactor || 1);
-      const paidBaseQuantity = unitType === 'PRIMARY' ? item.quantity * conversionFactor : item.quantity;
-      const baseFocQuantity = unitType === 'PRIMARY' ? (Number(item.focQuantity) || 0) * conversionFactor : (Number(item.focQuantity) || 0);
-      const totalBaseQuantity = paidBaseQuantity + baseFocQuantity;
-
-      const grossCost = item.quantity * item.unitCost;
-      let itemDiscount = Number(item.discount || 0);
-      if (item.discountPercent && item.discountPercent > 0) {
-        itemDiscount = (grossCost * item.discountPercent) / 100;
-      }
-      const totalCost = Math.max(0, grossCost - itemDiscount);
-      const effectiveUnitCost = item.quantity > 0 ? totalCost / item.quantity : item.unitCost;
-      const baseUnitCost = unitType === 'PRIMARY' ? effectiveUnitCost / conversionFactor : effectiveUnitCost;
-
-      totalItemsCost += totalCost;
-      newBaseQtyByProd[prod.id] = (newBaseQtyByProd[prod.id] || 0) + totalBaseQuantity;
-
-      processedItems.push({
-        productId: prod.id,
-        quantity: item.quantity,
-        focQuantity: Number(item.focQuantity || 0),
-        baseFocQuantity,
-        unitType,
-        baseQuantity: totalBaseQuantity,
-        paidBaseQuantity,
-        unitCost: item.unitCost,
-        totalCost,
-        baseUnitCost,
-        productName: prod.name,
-        schemeNotes: item.schemeNotes || '',
-      });
+    const calc = await computePurchaseItemsAndTotals(data);
+    if (calc.error) {
+      res.status(calc.error.status).json({ success: false, message: calc.error.message });
+      return;
     }
 
+    const { totalItemsCost, billDiscount, netAmount, remainingAmount, finalPurchaseNotes, processedItems, baseQtyByProduct } = calc;
+
     for (const [prodId, minReqBase] of Object.entries(returnedBaseByProd)) {
-      if ((newBaseQtyByProd[prodId] || 0) < minReqBase) {
+      if ((baseQtyByProduct[prodId] || 0) < minReqBase) {
         const prod = await prisma.product.findUnique({ where: { id: prodId }, select: { name: true } });
         res.status(400).json({
           success: false,
@@ -638,26 +661,6 @@ export const editPurchase = async (req: AuthenticatedRequest, res: Response): Pr
         });
         return;
       }
-    }
-
-    let billDiscount = Number(data.discount || 0);
-    if (data.discountPercent && data.discountPercent > 0) {
-      billDiscount = (totalItemsCost * data.discountPercent) / 100;
-    }
-    const netAmount = Math.max(0, totalItemsCost - billDiscount + data.tax);
-    const remainingAmount = netAmount - data.paidAmount;
-
-    const focSummary = processedItems.filter(it => it.focQuantity > 0).map(it => ({
-      productId: it.productId,
-      productName: it.productName,
-      focQuantity: it.focQuantity,
-      baseFocQuantity: it.baseFocQuantity,
-      unitType: it.unitType,
-      schemeNotes: it.schemeNotes,
-    }));
-    let finalPurchaseNotes = (data.notes || '').replace(/\[PURCHASE_FOC:.*?\]\s*/g, '').trim();
-    if (focSummary.length > 0) {
-      finalPurchaseNotes = `[PURCHASE_FOC:${JSON.stringify(focSummary)}] ${finalPurchaseNotes}`.trim();
     }
 
     // Determine effective purchaseDate (preserve exact original timestamp if YYYY-MM-DD unchanged)
@@ -672,6 +675,32 @@ export const editPurchase = async (req: AuthenticatedRequest, res: Response): Pr
 
     const oldSupplierId = existingPurchase.supplierId;
     const oldRemainingAmount = Number(existingPurchase.remainingAmount || 0);
+
+    const beforeSnapshot = {
+      versionDate: existingPurchase.updatedAt || existingPurchase.createdAt || existingPurchase.purchaseDate,
+      invoiceNumber: existingPurchase.invoiceNumber,
+      purchaseDate: existingPurchase.purchaseDate,
+      supplierName: existingPurchase.supplier.companyName,
+      totalAmount: Number(existingPurchase.totalAmount),
+      discount: Number(existingPurchase.discount || 0),
+      netAmount: Number(existingPurchase.netAmount),
+      paidAmount: Number(existingPurchase.paidAmount || 0),
+      remainingAmount: oldRemainingAmount,
+      paymentMethod: existingPurchase.paymentMethod,
+      notes: existingPurchase.notes || '',
+      items: existingPurchase.items.map((it: any) => ({
+        productId: it.productId,
+        productName: it.product?.name || 'Product',
+        sku: it.product?.sku || '',
+        primaryUnitSymbol: it.product?.primaryUnit?.symbol || 'Ctn',
+        unitSymbol: it.product?.unit?.symbol || 'Pcs',
+        conversionFactor: Number(it.product?.conversionFactor || 1),
+        unitType: it.unitType,
+        quantity: Number(it.quantity),
+        unitCost: Number(it.unitCost),
+        totalCost: Number(it.totalCost),
+      })),
+    };
 
     const result = await prisma.$transaction(async (tx) => {
       // 1. Revert stock and FOC_META from previous items
@@ -757,87 +786,15 @@ export const editPurchase = async (req: AuthenticatedRequest, res: Response): Pr
         include: { items: true },
       });
 
-      // 4. Apply new items stock, specs, and StockMovement logs
-      for (const item of processedItems) {
-        const existingProd = await tx.product.findUnique({
-          where: { id: item.productId },
-          select: { currentStock: true, purchasePrice: true, specifications: true },
-        });
-        if (!existingProd) continue;
-
-        const prevStock = Number(existingProd.currentStock);
-        const newStock = prevStock + item.baseQuantity;
-        const prevCost = Number(existingProd.purchasePrice || 0);
-        const newCost = item.baseUnitCost;
-
-        let updatedSpecs = existingProd.specifications || '';
-        updatedSpecs = updatedSpecs.replace(/\[BATCH_PRICING:.*?\]\s*/g, '').trim();
-
-        if (prevCost > 0 && Math.abs(newCost - prevCost) >= 0.5) {
-          const costDiff = Number((newCost - prevCost).toFixed(2));
-          const status = costDiff < 0 ? 'CHEAPER' : 'EXPENSIVE';
-          const batchMeta = {
-            prevCost,
-            newCost,
-            diff: Math.abs(costDiff),
-            status,
-            batchQty: item.paidBaseQuantity,
-            remainingBatchQty: item.paidBaseQuantity,
-            invoiceNumber: trimmedInvoiceNumber,
-            supplierName: newSupplier.companyName,
-            purchaseDate: effectivePurchaseDate.toISOString(),
-          };
-          updatedSpecs = `[BATCH_PRICING:${JSON.stringify(batchMeta)}] ${updatedSpecs}`.trim();
-        }
-
-        let focAvailable = 0;
-        if (updatedSpecs.includes('[FOC_META:')) {
-          const matchFoc = updatedSpecs.match(/\[FOC_META:(.*?)\]/);
-          if (matchFoc) {
-            try {
-              const parsedFoc = JSON.parse(matchFoc[1]);
-              focAvailable = Number(parsedFoc.available || 0);
-            } catch (e) {}
-          }
-          updatedSpecs = updatedSpecs.replace(/\[FOC_META:.*?\]\s*/g, '').trim();
-        }
-
-        if (item.baseFocQuantity > 0 || focAvailable > 0) {
-          const newFocTotal = focAvailable + item.baseFocQuantity;
-          if (newFocTotal > 0) {
-            const focMeta = {
-              available: newFocTotal,
-              lastReceivedFoc: item.baseFocQuantity,
-              lastSupplier: newSupplier.companyName,
-              lastDate: effectivePurchaseDate.toISOString(),
-              schemeNotes: item.schemeNotes || 'Supplier Scheme Bonus',
-            };
-            updatedSpecs = `[FOC_META:${JSON.stringify(focMeta)}] ${updatedSpecs}`.trim();
-          }
-        }
-
-        await tx.product.update({
-          where: { id: item.productId },
-          data: {
-            currentStock: new Prisma.Decimal(newStock),
-            purchasePrice: new Prisma.Decimal(item.baseUnitCost),
-            specifications: updatedSpecs || null,
-          },
-        });
-
-        const focDesc = item.baseFocQuantity > 0 ? ` + ${item.focQuantity} ${item.unitType} (FOC Scheme Free)` : '';
-        await tx.stockMovement.create({
-          data: {
-            productId: item.productId,
-            movementType: MovementType.PURCHASE,
-            quantity: new Prisma.Decimal(item.baseQuantity),
-            previousStock: new Prisma.Decimal(prevStock),
-            newStock: new Prisma.Decimal(newStock),
-            referenceId: updatedPurchase.id,
-            description: `Purchase Inward Inv #${trimmedInvoiceNumber} (Edited: ${item.quantity} ${item.unitType} paid${focDesc})`,
-          },
-        });
-      }
+      // 4. Apply new items stock, specs, and StockMovement logs via shared helper
+      await applyPurchaseItemsToInventory(tx, {
+        purchaseId: updatedPurchase.id,
+        invoiceNumber: trimmedInvoiceNumber,
+        supplierName: newSupplier.companyName,
+        effectiveDate: effectivePurchaseDate,
+        processedItems,
+        isEdit: true,
+      });
 
       // 5. Update Supplier Payable(s) & Recreate Supplier Ledger + Payment
       if (oldSupplierId === data.supplierId) {
@@ -909,12 +866,39 @@ export const editPurchase = async (req: AuthenticatedRequest, res: Response): Pr
       return updatedPurchase;
     });
 
+    const afterSnapshot = {
+      versionDate: new Date(),
+      invoiceNumber: trimmedInvoiceNumber,
+      purchaseDate: effectivePurchaseDate,
+      supplierName: newSupplier.companyName,
+      totalAmount: totalItemsCost,
+      discount: billDiscount,
+      netAmount,
+      paidAmount: data.paidAmount,
+      remainingAmount,
+      paymentMethod: data.paymentMethod,
+      notes: finalPurchaseNotes || '',
+      items: processedItems.map((it) => ({
+        productId: it.productId,
+        productName: it.productName,
+        sku: it.sku,
+        primaryUnitSymbol: it.primaryUnitSymbol,
+        unitSymbol: it.unitSymbol,
+        conversionFactor: it.conversionFactor,
+        unitType: it.unitType,
+        quantity: it.quantity,
+        unitCost: it.unitCost,
+        totalCost: it.totalCost,
+      })),
+    };
+
     await logAudit({
       userId,
       action: 'PURCHASE_EDITED',
       entityType: 'PURCHASE',
       entityId: result.id,
       details: {
+        editedByName: req.user?.fullName || req.user?.username || 'Admin',
         oldInvoiceNumber: existingPurchase.invoiceNumber,
         newInvoiceNumber: trimmedInvoiceNumber,
         oldSupplier: existingPurchase.supplier.companyName,
@@ -923,6 +907,8 @@ export const editPurchase = async (req: AuthenticatedRequest, res: Response): Pr
         newNetAmount: netAmount,
         oldPaidAmount: Number(existingPurchase.paidAmount),
         newPaidAmount: data.paidAmount,
+        before: beforeSnapshot,
+        after: afterSnapshot,
       },
       ipAddress: req.ip,
     });
