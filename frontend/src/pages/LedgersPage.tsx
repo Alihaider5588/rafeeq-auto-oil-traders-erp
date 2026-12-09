@@ -142,6 +142,7 @@ export const LedgersPage: React.FC = () => {
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedEntryDetail, setSelectedEntryDetail] = useState<any | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [selectedRevisionIdx, setSelectedRevisionIdx] = useState<number | null>(null);
 
   // Payment voucher form modal
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -598,6 +599,7 @@ export const LedgersPage: React.FC = () => {
   const handleViewEntryDetail = async (entry: any) => {
     setLoadingDetail(true);
     setDetailModalOpen(true);
+    setSelectedRevisionIdx(null);
     setSelectedEntryDetail({ rawEntry: entry });
 
     try {
@@ -610,14 +612,18 @@ export const LedgersPage: React.FC = () => {
       });
 
       if (res.data?.success) {
+        const revs = res.data.revisions || [];
         setSelectedEntryDetail({
           rawEntry: entry,
           kind: res.data.kind,
           sale: res.data.sale,
+          revisions: revs,
           purchase: res.data.purchase,
+          purchaseReturn: res.data.purchaseReturn,
           payment: res.data.payment,
           ledgerEntry: res.data.ledgerEntry,
         });
+        setSelectedRevisionIdx(revs.length > 0 ? revs.length - 1 : null);
       }
     } catch (err: any) {
       console.warn('Could not fetch server detail for ledger entry, displaying local entry info:', err);
@@ -2289,7 +2295,30 @@ export const LedgersPage: React.FC = () => {
                     {entry.referenceId || '-'}
                   </td>
                   <td>
-                    {entry.description}
+                    <div>{entry.description}</div>
+                    {entry.editCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleViewEntryDetail(entry)}
+                        style={{
+                          marginTop: '4px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          backgroundColor: '#fef3c7',
+                          color: '#92400e',
+                          border: '1px solid #fcd34d',
+                          borderRadius: '9999px',
+                          padding: '2px 8px',
+                          fontSize: '0.7rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                        title={entry.lastEditedAt ? `Last Edited: ${formatPakistanDateTime(entry.lastEditedAt)} — Click to view all versions` : 'Click to view edit history'}
+                      >
+                        ✏️ Edited ({entry.editCount}x) — Latest Active • History Dekhein
+                      </button>
+                    )}
                   </td>
                   <td style={{ textAlign: 'right', fontWeight: 600, color: Number(entry.debit) > 0 ? '#dc2626' : '#64748b' }}>
                     {Number(entry.debit) > 0 ? `Rs. ${Number(entry.debit).toLocaleString()}` : '-'}
@@ -3052,12 +3081,88 @@ export const LedgersPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* 1. SALE INVOICE DETAIL VIEW */}
-                  {selectedEntryDetail.sale && (
+                  {/* 1. SALE INVOICE DETAIL VIEW (with Revision History Switcher) */}
+                  {selectedEntryDetail.sale && (() => {
+                    const revs: any[] = selectedEntryDetail.revisions || [];
+                    const activeRevIdx = selectedRevisionIdx !== null && revs[selectedRevisionIdx] ? selectedRevisionIdx : (revs.length > 0 ? revs.length - 1 : -1);
+                    const activeRev = activeRevIdx >= 0 ? revs[activeRevIdx] : null;
+                    const viewingOlder = Boolean(activeRev && !activeRev.isLatest);
+                    const snap = activeRev?.snapshot;
+                    const displayItems = viewingOlder
+                      ? (snap?.items || [])
+                      : (selectedEntryDetail.sale.items || []);
+                    const displayTotalAmount = viewingOlder && snap?.totalAmount !== undefined ? snap.totalAmount : selectedEntryDetail.sale.totalAmount;
+                    const displayDiscount = viewingOlder && snap?.discount !== undefined ? snap.discount : (selectedEntryDetail.sale.discount || 0);
+                    const displayNetAmount = viewingOlder && snap?.netAmount !== undefined ? snap.netAmount : selectedEntryDetail.sale.netAmount;
+                    const displayReceivedAmount = viewingOlder && snap?.receivedAmount !== undefined ? snap.receivedAmount : (selectedEntryDetail.sale.receivedAmount || 0);
+                    const displayRemaining = viewingOlder && snap?.remainingBalance !== undefined ? snap.remainingBalance : (selectedEntryDetail.sale.remainingBalance || 0);
+
+                    return (
                     <div>
+                      {revs.length > 1 && (
+                        <div style={{
+                          backgroundColor: '#fffbeb',
+                          border: '1.5px solid #fcd34d',
+                          borderRadius: '10px',
+                          padding: '12px 14px',
+                          marginBottom: '14px',
+                        }}>
+                          <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#92400e', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                            <span>📜 Invoice Edit History (انوائس ترمیم کا ریکارڈ)</span>
+                            <span style={{ fontSize: '0.73rem', color: '#047857', backgroundColor: '#dcfce7', padding: '2px 8px', borderRadius: '9999px', border: '1px solid #86efac' }}>
+                              ✓ کھاتے کے بیلنس میں صرف Latest ورژن شامل ہے
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            {revs.map((rev: any, idx: number) => {
+                              const isSelected = idx === activeRevIdx;
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => setSelectedRevisionIdx(idx)}
+                                  style={{
+                                    padding: '6px 10px',
+                                    borderRadius: '8px',
+                                    border: isSelected ? (rev.isLatest ? '2px solid #059669' : '2px solid #d97706') : '1px solid #cbd5e1',
+                                    backgroundColor: isSelected ? (rev.isLatest ? '#ecfdf5' : '#fef3c7') : '#ffffff',
+                                    color: isSelected ? (rev.isLatest ? '#065f46' : '#92400e') : '#475569',
+                                    cursor: 'pointer',
+                                    fontSize: '0.75rem',
+                                    fontWeight: isSelected ? 800 : 600,
+                                    textAlign: 'left',
+                                  }}
+                                >
+                                  <div>{rev.isLatest ? '✅ ' : idx === 0 ? '📄 ' : '✏️ '}{rev.label}</div>
+                                  <div style={{ fontSize: '0.68rem', opacity: 0.85 }}>
+                                    {formatPakistanDateTime(rev.date)}{rev.editedBy ? ` • ${rev.editedBy}` : ''}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {viewingOlder && (
+                            <div style={{ marginTop: '8px', fontSize: '0.76rem', fontWeight: 700, color: '#b45309' }}>
+                              ⚠️ آپ پرانا ورژن ({activeRev.label}) دیکھ رہے ہیں — یہ صرف تاریخ کا ریکارڈ ہے، کسٹمر کے بیلنس میں صرف Latest بل ہی شامل ہے۔
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
-                        📦 Sold Products & Bill Items (فروخت کردہ مال کی تفصیل)
+                        📦 Sold Products & Bill Items (فروخت کردہ مال کی تفصیل){viewingOlder ? ` — ${activeRev?.label}` : ''}
                       </h4>
+
+                      {viewingOlder && !activeRev?.isSnapshotAvailable ? (
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '8px', padding: '14px', marginBottom: '14px', fontSize: '0.82rem', color: '#475569' }}>
+                          <div>اس پرانے ایڈٹ کے وقت آئٹمز کا تفصیلی اسنیپ شاٹ محفوظ نہیں تھا۔</div>
+                          {snap?.netAmount !== undefined && (
+                            <div style={{ marginTop: '6px', fontWeight: 800, color: '#0f172a' }}>
+                              اس وقت کا نیٹ بل: Rs. {Number(snap.netAmount).toLocaleString()}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
                       <table className="data-table" style={{ fontSize: '0.82rem', marginBottom: '14px' }}>
                         <thead>
                           <tr style={{ backgroundColor: '#f1f5f9' }}>
@@ -3070,26 +3175,30 @@ export const LedgersPage: React.FC = () => {
                           </tr>
                         </thead>
                         <tbody>
-                          {selectedEntryDetail.sale.items?.map((it: any, idx: number) => {
-                            const pConv = Number(it.product?.conversionFactor) || 1;
+                          {displayItems.map((it: any, idx: number) => {
+                            const pConv = Number(it.conversionFactor ?? it.product?.conversionFactor) || 1;
                             const isPrimary = it.unitType === 'PRIMARY';
+                            const pName = it.productName || it.product?.name || 'Product';
+                            const pSku = it.sku || it.product?.sku;
+                            const primSym = it.primaryUnitSymbol || it.product?.primaryUnit?.symbol || 'Ctn';
+                            const baseSym = it.unitSymbol || it.product?.unit?.symbol || 'Pcs';
                             return (
                               <tr key={it.id || idx}>
                                 <td style={{ textAlign: 'center', fontWeight: 600 }}>{idx + 1}</td>
                                 <td>
-                                  <div style={{ fontWeight: 700, color: '#0f172a' }}>{it.product?.name}</div>
-                                  {it.product?.sku && (
-                                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>#{it.product.sku}</span>
+                                  <div style={{ fontWeight: 700, color: '#0f172a' }}>{pName}</div>
+                                  {pSku && (
+                                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>#{pSku}</span>
                                   )}
                                 </td>
                                 <td>
                                   {isPrimary ? (
                                     <span className="badge badge-warning" style={{ fontSize: '0.7rem' }}>
-                                      📦 {it.product?.primaryUnit?.symbol || 'Ctn'} ({pConv} {it.product?.unit?.symbol || 'Pcs'})
+                                      📦 {primSym} ({pConv} {baseSym})
                                     </span>
                                   ) : (
                                     <span className="badge badge-neutral" style={{ fontSize: '0.7rem' }}>
-                                      🧴 {it.product?.unit?.symbol || 'Pcs'}
+                                      🧴 {baseSym}
                                     </span>
                                   )}
                                 </td>
@@ -3101,6 +3210,7 @@ export const LedgersPage: React.FC = () => {
                           })}
                         </tbody>
                       </table>
+                      )}
 
                       {/* Sale Bill Calculation Summary */}
                       <div style={{
@@ -3116,31 +3226,31 @@ export const LedgersPage: React.FC = () => {
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Gross Total</div>
                           <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                            Rs. {Number(selectedEntryDetail.sale.totalAmount).toLocaleString()}
+                            Rs. {Number(displayTotalAmount || 0).toLocaleString()}
                           </div>
                         </div>
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Bill Discount</div>
                           <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#dc2626' }}>
-                            - Rs. {Number(selectedEntryDetail.sale.discount || 0).toLocaleString()}
+                            - Rs. {Number(displayDiscount || 0).toLocaleString()}
                           </div>
                         </div>
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Net Bill</div>
                           <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0f172a' }}>
-                            Rs. {Number(selectedEntryDetail.sale.netAmount).toLocaleString()}
+                            Rs. {Number(displayNetAmount || 0).toLocaleString()}
                           </div>
                         </div>
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Received Now</div>
                           <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#059669' }}>
-                            Rs. {Number(selectedEntryDetail.sale.receivedAmount || 0).toLocaleString()}
+                            Rs. {Number(displayReceivedAmount || 0).toLocaleString()}
                           </div>
                         </div>
                         <div>
                           <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Added to Khata</div>
                           <div style={{ fontWeight: 900, fontSize: '0.95rem', color: '#d97706' }}>
-                            Rs. {Number(selectedEntryDetail.sale.remainingBalance || 0).toLocaleString()}
+                            Rs. {Number(displayRemaining || 0).toLocaleString()}
                           </div>
                         </div>
                       </div>
@@ -3150,6 +3260,43 @@ export const LedgersPage: React.FC = () => {
                           <b>Note:</b> {selectedEntryDetail.sale.notes}
                         </div>
                       )}
+                    </div>
+                    );
+                  })()}
+
+                  {/* 1b. PURCHASE RETURN DETAIL VIEW */}
+                  {selectedEntryDetail.purchaseReturn && (
+                    <div>
+                      <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: '#b45309', marginBottom: '8px' }}>
+                        ↩️ Purchase Return Items (سپلائر کو واپس کیا گیا مال)
+                      </h4>
+                      <table className="data-table" style={{ fontSize: '0.82rem', marginBottom: '14px' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#fef3c7' }}>
+                            <th style={{ width: '35px', textAlign: 'center' }}>#</th>
+                            <th>Product Name</th>
+                            <th style={{ textAlign: 'center' }}>Returned Qty</th>
+                            <th style={{ textAlign: 'right' }}>Cost Rate (Rs.)</th>
+                            <th style={{ textAlign: 'right' }}>Total Return (Rs.)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {selectedEntryDetail.purchaseReturn.items?.map((it: any, idx: number) => (
+                            <tr key={it.id || idx}>
+                              <td style={{ textAlign: 'center', fontWeight: 600 }}>{idx + 1}</td>
+                              <td style={{ fontWeight: 700 }}>{it.product?.name || 'Product'}</td>
+                              <td style={{ textAlign: 'center', fontWeight: 800 }}>{Number(it.quantity)}</td>
+                              <td style={{ textAlign: 'right' }}>Rs. {Number(it.unitCost).toLocaleString()}</td>
+                              <td style={{ textAlign: 'right', fontWeight: 800, color: '#059669' }}>Rs. {Number(it.totalCost).toLocaleString()}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '10px 14px', fontSize: '0.82rem' }}>
+                        <div><b>Return #:</b> {selectedEntryDetail.purchaseReturn.returnNumber} | <b>Original Bill:</b> #{selectedEntryDetail.purchaseReturn.purchase?.invoiceNumber || '-'}</div>
+                        <div><b>Total Value:</b> Rs. {Number(selectedEntryDetail.purchaseReturn.totalAmount).toLocaleString()}</div>
+                        <div><b>Reason:</b> {selectedEntryDetail.purchaseReturn.reason || '-'}</div>
+                      </div>
                     </div>
                   )}
 
@@ -3255,7 +3402,7 @@ export const LedgersPage: React.FC = () => {
                   )}
 
                   {/* 3. PAYMENT RECEIPT / DISBURSEMENT VIEW */}
-                  {(selectedEntryDetail.payment || (!selectedEntryDetail.sale && !selectedEntryDetail.purchase)) && (
+                  {(selectedEntryDetail.payment || (!selectedEntryDetail.sale && !selectedEntryDetail.purchase && !selectedEntryDetail.purchaseReturn)) && (
                     <div style={{
                       backgroundColor: '#f8fafc',
                       borderRadius: '12px',

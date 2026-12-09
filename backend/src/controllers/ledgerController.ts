@@ -119,10 +119,46 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
       });
     }
 
+    // Attach invoice edit metadata (count & last edited timestamp) without altering debit/credit/runningBalance
+    const saleRefIds = Array.from(
+      new Set(
+        normalizedEntries
+          .filter((e) => e.transactionType === 'SALE_INVOICE' && e.referenceId)
+          .map((e) => String(e.referenceId))
+      )
+    );
+    const editMetaMap: Record<string, { count: number; lastEditedAt: Date }> = {};
+    if (saleRefIds.length > 0 && typeof (prisma as any).auditLog?.findMany === 'function') {
+      const editLogs = await prisma.auditLog.findMany({
+        where: {
+          entityType: 'SALE',
+          action: 'SALE_EDITED_BY_ADMIN',
+          entityId: { in: saleRefIds },
+        },
+        orderBy: { createdAt: 'asc' },
+        select: { entityId: true, createdAt: true },
+      });
+      for (const l of editLogs) {
+        if (!l.entityId) continue;
+        if (!editMetaMap[l.entityId]) {
+          editMetaMap[l.entityId] = { count: 0, lastEditedAt: l.createdAt };
+        }
+        editMetaMap[l.entityId].count += 1;
+        editMetaMap[l.entityId].lastEditedAt = l.createdAt;
+      }
+    }
+
+    const enrichedEntries = normalizedEntries.map((e) => {
+      const meta = e.transactionType === 'SALE_INVOICE' && e.referenceId ? editMetaMap[e.referenceId] : undefined;
+      return meta
+        ? { ...e, editCount: meta.count, lastEditedAt: meta.lastEditedAt }
+        : e;
+    });
+
     // Calculate totals
     let totalDebit = 0;
     let totalCredit = 0;
-    normalizedEntries.forEach((e) => {
+    enrichedEntries.forEach((e) => {
       totalDebit += Number(e.debit);
       totalCredit += Number(e.credit);
     });
@@ -136,7 +172,7 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
         totalCredit,
         currentReceivable: isWalkIn ? 0 : Number(customer.currentReceivable),
       },
-      entries: normalizedEntries,
+      entries: enrichedEntries,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch customer ledger' });
@@ -868,10 +904,133 @@ export const getLedgerEntryDetail = async (req: AuthenticatedRequest, res: Respo
       });
 
       if (sale) {
+        // Fetch revision history from audit_logs so user can inspect original + every edit while keeping latest as active balance
+        const revisions: any[] = [];
+        if (typeof (prisma as any).auditLog?.findMany === 'function') {
+          const auditLogs = await prisma.auditLog.findMany({
+            where: {
+              entityType: 'SALE',
+              entityId: sale.id,
+              action: { in: ['SALE_CREATED', 'SALE_EDITED_BY_ADMIN'] },
+            },
+            include: {
+              user: { select: { id: true, fullName: true, username: true } },
+            },
+            orderBy: { createdAt: 'asc' },
+          });
+
+          const editLogs = auditLogs.filter((l) => l.action === 'SALE_EDITED_BY_ADMIN');
+          const createLog = auditLogs.find((l) => l.action === 'SALE_CREATED');
+
+          if (editLogs.length > 0) {
+            let firstParsed: any = null;
+            try {
+              firstParsed = editLogs[0].details ? JSON.parse(editLogs[0].details) : null;
+            } catch {}
+
+            if (firstParsed?.before) {
+              revisions.push({
+                version: 1,
+                label: 'v1 Original (Asli Bill)',
+                date: sale.createdAt || sale.saleDate,
+                editedBy: sale.createdBy?.fullName || createLog?.user?.fullName || 'POS',
+                isLatest: false,
+                isSnapshotAvailable: true,
+                snapshot: firstParsed.before,
+              });
+            } else {
+              revisions.push({
+                version: 1,
+                label: 'v1 Original (Asli Bill)',
+                date: sale.createdAt || sale.saleDate,
+                editedBy: sale.createdBy?.fullName || createLog?.user?.fullName || 'POS',
+                isLatest: false,
+                isSnapshotAvailable: false,
+                snapshot: null,
+              });
+            }
+
+            editLogs.forEach((el, idx) => {
+              let parsed: any = null;
+              try {
+                parsed = el.details ? JSON.parse(el.details) : null;
+              } catch {}
+              const isLast = idx === editLogs.length - 1;
+              revisions.push({
+                version: idx + 2,
+                label: isLast ? `v${idx + 2} Latest Edit (Active)` : `v${idx + 2} Edit #${idx + 1}`,
+                date: el.createdAt,
+                editedBy: parsed?.editedByName || el.user?.fullName || 'Admin',
+                isLatest: isLast,
+                isSnapshotAvailable: Boolean(parsed?.after) || isLast,
+                snapshot: isLast
+                  ? {
+                      versionDate: el.createdAt,
+                      saleDate: sale.saleDate,
+                      customerName: sale.customer?.shopName || '',
+                      totalAmount: Number(sale.totalAmount),
+                      discount: Number(sale.discount || 0),
+                      netAmount: Number(sale.netAmount),
+                      receivedAmount: Number(sale.receivedAmount || 0),
+                      remainingBalance: Number(sale.remainingBalance || 0),
+                      paymentMethod: sale.paymentMethod,
+                      notes: sale.notes || '',
+                      items: sale.items.map((it: any) => ({
+                        productId: it.productId,
+                        productName: it.product?.name || 'Product',
+                        sku: it.product?.sku || '',
+                        primaryUnitSymbol: it.product?.primaryUnit?.symbol || 'Ctn',
+                        unitSymbol: it.product?.unit?.symbol || 'Pcs',
+                        conversionFactor: Number(it.product?.conversionFactor || 1),
+                        unitType: it.unitType,
+                        quantity: Number(it.quantity),
+                        unitPrice: Number(it.unitPrice),
+                        totalPrice: Number(it.totalPrice),
+                      })),
+                    }
+                  : parsed?.after || { netAmount: parsed?.newNetAmount },
+              });
+            });
+          }
+        }
+
         res.json({
           success: true,
           kind: 'SALE',
           sale,
+          revisions,
+        });
+        return;
+      }
+    }
+
+    // 1b. Try finding Purchase Return
+    if (type === 'PURCHASE_RETURN' || (ref && ref.startsWith('RET-PUR-'))) {
+      const purchaseReturn = await prisma.purchaseReturn.findFirst({
+        where: {
+          OR: [
+            ...(ref ? [{ returnNumber: ref }, { id: ref }] : []),
+            ...(entryId ? [{ id: entryId }] : []),
+          ],
+        },
+        include: {
+          supplier: true,
+          purchase: true,
+          items: {
+            include: {
+              product: {
+                include: { unit: true, primaryUnit: true },
+              },
+            },
+          },
+        },
+      });
+
+      if (purchaseReturn) {
+        res.json({
+          success: true,
+          kind: 'PURCHASE_RETURN',
+          purchaseReturn,
         });
         return;
       }

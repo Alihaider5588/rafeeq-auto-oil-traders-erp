@@ -111,7 +111,12 @@ jest.mock('../utils/prisma', () => {
         }),
       },
       purchase: {
-        findUnique: jest.fn(async ({ where }) => mockDb.purchases.find((p: any) => p.invoiceNumber === where.invoiceNumber) || null),
+        findUnique: jest.fn(async ({ where }) =>
+          mockDb.purchases.find((p: any) =>
+            (where.invoiceNumber && p.invoiceNumber === where.invoiceNumber) ||
+            (where.id && p.id === where.id)
+          ) || null
+        ),
         findMany: jest.fn(async () => mockDb.purchases),
         count: jest.fn(async () => mockDb.purchases.length),
       },
@@ -143,9 +148,29 @@ jest.mock('../utils/prisma', () => {
         return callback({
           purchase: {
             create: jest.fn(async ({ data }) => {
-              const p = { ...data, id: `pur-${Date.now()}` };
+              const p = {
+                ...data,
+                id: `pur-${Date.now()}`,
+                supplier: mockDb.suppliers.find((s: any) => s.id === data.supplierId),
+                items: (data.items?.create || []).map((it: any) => ({
+                  ...it,
+                  product: mockDb.products.find((pr: any) => pr.id === it.productId),
+                })),
+                purchaseReturns: [],
+              };
               mockDb.purchases.push(p);
               return p;
+            }),
+          },
+          purchaseReturn: {
+            create: jest.fn(async ({ data }) => {
+              const pr = { ...data, id: `pret-${Date.now()}`, items: data.items?.create || [] };
+              const pur = mockDb.purchases.find((p: any) => p.id === data.purchaseId);
+              if (pur) {
+                pur.purchaseReturns = pur.purchaseReturns || [];
+                pur.purchaseReturns.push(pr);
+              }
+              return pr;
             }),
           },
           sale: {
@@ -455,5 +480,32 @@ describe('RAFEEQUE OIL TRADERS - SYSTEM VERIFICATION & AUDIT SUITE', () => {
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
     expect(Number(mockDb.customers[0].currentReceivable)).toBe(currentReceivable - 10000);
+  });
+
+  // TEST 10: Purchase Inward Return deducts stock & reduces supplier payable in ledger
+  test('10. Purchase return deducts stock automatically and reduces supplier payable', async () => {
+    const pur = mockDb.purchases[0];
+    const stockBefore = Number(mockDb.products[0].currentStock);
+    const payableBefore = Number(mockDb.suppliers[0].currentPayable);
+
+    const res = await request(app)
+      .post('/api/purchases/return')
+      .set('Authorization', `Bearer ${operatorToken}`)
+      .send({
+        purchaseId: pur.id,
+        reason: 'Damaged cartons returned to supplier',
+        cashReceivedBack: 0,
+        items: [{ productId: 'prod-001', quantity: 2, unitCost: 6200 }],
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(Number(mockDb.products[0].currentStock)).toBe(stockBefore - 2);
+    expect(Number(mockDb.suppliers[0].currentPayable)).toBe(payableBefore - 12400);
+    expect(
+      mockDb.supplierLedgers.some(
+        (l: any) => l.transactionType === 'PURCHASE_RETURN' && Number(l.debit) === 12400
+      )
+    ).toBe(true);
   });
 });

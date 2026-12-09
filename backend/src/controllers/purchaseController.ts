@@ -9,6 +9,7 @@ import { clearDashboardCache } from './reportController';
 import { clearProductsCache } from './productController';
 import { clearSuppliersCache } from './partnerController';
 import { recalculateSupplierRunningBalance } from '../utils/ledgerHelper';
+import { parsePakistanDate } from './ledgerController';
 
 const purchaseItemSchema = z.object({
   productId: z.string().min(1),
@@ -68,6 +69,25 @@ export const getPurchases = async (req: AuthenticatedRequest, res: Response): Pr
         include: {
           supplier: true,
           createdBy: { select: { id: true, fullName: true, username: true } },
+          purchaseReturns: {
+            include: {
+              items: {
+                include: {
+                  product: {
+                    select: {
+                      id: true,
+                      name: true,
+                      sku: true,
+                      conversionFactor: true,
+                      unit: { select: { id: true, name: true, symbol: true } },
+                      primaryUnit: { select: { id: true, name: true, symbol: true } },
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { returnDate: 'desc' },
+          },
           items: {
             include: {
               product: {
@@ -91,7 +111,7 @@ export const getPurchases = async (req: AuthenticatedRequest, res: Response): Pr
       }),
     ]);
 
-    res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({
       success: true,
       data: purchases,
@@ -118,6 +138,16 @@ export const getPurchaseById = async (req: AuthenticatedRequest, res: Response):
       include: {
         supplier: true,
         createdBy: { select: { id: true, fullName: true } },
+        purchaseReturns: {
+          include: {
+            items: {
+              include: {
+                product: { include: { unit: true, primaryUnit: true } },
+              },
+            },
+          },
+          orderBy: { returnDate: 'desc' },
+        },
         items: {
           include: {
             product: {
@@ -450,6 +480,272 @@ export const createPurchase = async (req: AuthenticatedRequest, res: Response): 
   }
 };
 
+// ==========================================
+// PURCHASE INWARD RETURN (کمپنی / سپلائر کو مال واپسی)
+// ==========================================
+const purchaseReturnItemSchema = z.object({
+  productId: z.string().min(1),
+  quantity: z.number().positive('Return quantity must be greater than 0'),
+  unitCost: z.number().min(0, 'Unit cost cannot be negative'),
+});
+
+const purchaseReturnSchema = z.object({
+  purchaseId: z.string().min(1, 'Purchase ID is required'),
+  reason: z.string().min(1, 'Reason for return (Wajah) is required'),
+  items: z.array(purchaseReturnItemSchema).min(1, 'At least one item to return is required'),
+  cashReceivedBack: z.number().min(0).default(0),
+  returnDate: z.string().optional(),
+});
+
+export const createPurchaseReturn = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const parsed = purchaseReturnSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, errors: parsed.error.flatten() });
+      return;
+    }
+
+    const { purchaseId, reason, items, cashReceivedBack = 0, returnDate } = parsed.data;
+    const userId = req.user!.id;
+
+    const purchase = await prisma.purchase.findUnique({
+      where: { id: purchaseId },
+      include: {
+        supplier: true,
+        items: {
+          include: { product: true },
+        },
+        purchaseReturns: {
+          include: { items: true },
+        },
+      },
+    });
+
+    if (!purchase) {
+      res.status(404).json({ success: false, message: 'Purchase invoice not found' });
+      return;
+    }
+
+    // Track already returned qty per product on this purchase bill
+    const alreadyReturnedByProd: Record<string, number> = {};
+    for (const pr of purchase.purchaseReturns || []) {
+      for (const pri of pr.items || []) {
+        alreadyReturnedByProd[pri.productId] = (alreadyReturnedByProd[pri.productId] || 0) + Number(pri.quantity || 0);
+      }
+    }
+
+    let totalReturnValue = 0;
+    const validatedItems: Array<{
+      productId: string;
+      productName: string;
+      quantity: number;
+      unitType: string;
+      baseQuantity: number;
+      unitCost: number;
+      totalCost: number;
+    }> = [];
+
+    for (const it of items) {
+      const purchasedItem = purchase.items.find((pi) => pi.productId === it.productId);
+      if (!purchasedItem) {
+        res.status(400).json({
+          success: false,
+          message: `Product was not found in purchase bill #${purchase.invoiceNumber}`,
+        });
+        return;
+      }
+
+      const prevReturned = alreadyReturnedByProd[it.productId] || 0;
+      const maxReturnable = Math.max(0, Number(purchasedItem.quantity) - prevReturned);
+      if (it.quantity > maxReturnable + 0.0001) {
+        res.status(400).json({
+          success: false,
+          message: `Return quantity (${it.quantity}) exceeds remaining returnable quantity (${maxReturnable}) for ${purchasedItem.product?.name || 'item'}`,
+        });
+        return;
+      }
+
+      const prod = await prisma.product.findUnique({ where: { id: it.productId } });
+      if (!prod) {
+        res.status(404).json({ success: false, message: `Product not found: ${it.productId}` });
+        return;
+      }
+
+      const conv = Number(prod.conversionFactor || 1);
+      const baseQuantity = purchasedItem.unitType === 'PRIMARY' ? it.quantity * conv : it.quantity;
+      const curStock = Number(prod.currentStock || 0);
+      if (curStock + 0.0001 < baseQuantity) {
+        res.status(400).json({
+          success: false,
+          message: `Insufficient stock for ${prod.name}! Available base stock: ${curStock}, required to return: ${baseQuantity}.`,
+        });
+        return;
+      }
+
+      const lineCost = Math.round(it.quantity * it.unitCost * 100) / 100;
+      totalReturnValue += lineCost;
+
+      validatedItems.push({
+        productId: it.productId,
+        productName: prod.name,
+        quantity: it.quantity,
+        unitType: purchasedItem.unitType || 'SECONDARY',
+        baseQuantity,
+        unitCost: it.unitCost,
+        totalCost: lineCost,
+      });
+    }
+
+    if (cashReceivedBack > totalReturnValue + 0.01) {
+      res.status(400).json({
+        success: false,
+        message: `Cash received back (Rs. ${cashReceivedBack.toLocaleString()}) cannot exceed total return value (Rs. ${totalReturnValue.toLocaleString()}).`,
+      });
+      return;
+    }
+
+    const returnNumber = `RET-PUR-${Date.now().toString().slice(-8)}`;
+    const effectiveReturnDate = parsePakistanDate(returnDate);
+
+    const createdReturn = await prisma.$transaction(async (tx) => {
+      // 1. Create PurchaseReturn record
+      const pReturn = await tx.purchaseReturn.create({
+        data: {
+          returnNumber,
+          supplierId: purchase.supplierId,
+          purchaseId: purchase.id,
+          returnDate: effectiveReturnDate,
+          totalAmount: new Prisma.Decimal(totalReturnValue),
+          reason: reason.trim(),
+          items: {
+            create: validatedItems.map((vi) => ({
+              productId: vi.productId,
+              quantity: new Prisma.Decimal(vi.quantity),
+              unitCost: new Prisma.Decimal(vi.unitCost),
+              totalCost: new Prisma.Decimal(vi.totalCost),
+            })),
+          },
+        },
+        include: {
+          items: { include: { product: true } },
+        },
+      });
+
+      // 2. Automatically deduct returned stock from Inventory & record StockMovement
+      for (const vi of validatedItems) {
+        const prod = await tx.product.findUnique({ where: { id: vi.productId } });
+        if (!prod) continue;
+        const curStock = Number(prod.currentStock || 0);
+        const newStock = Math.max(0, curStock - vi.baseQuantity);
+
+        await tx.product.update({
+          where: { id: vi.productId },
+          data: { currentStock: new Prisma.Decimal(newStock) },
+        });
+
+        await tx.stockMovement.create({
+          data: {
+            productId: vi.productId,
+            movementType: MovementType.PURCHASE_RETURN,
+            quantity: new Prisma.Decimal(vi.baseQuantity),
+            previousStock: new Prisma.Decimal(curStock),
+            newStock: new Prisma.Decimal(newStock),
+            referenceId: pReturn.id,
+            description: `Purchase Return #${returnNumber} (Bill #${purchase.invoiceNumber}): ${reason.trim()} (${vi.quantity} ${vi.unitType})`,
+          },
+        });
+      }
+
+      // 3. Update Supplier Payable & Supplier Ledger
+      const balanceToReduce = totalReturnValue - cashReceivedBack;
+      const curSup = await tx.supplier.findUnique({ where: { id: purchase.supplierId } });
+      if (curSup) {
+        const curPayable = Number(curSup.currentPayable || 0);
+        const newPayable = curPayable - balanceToReduce;
+
+        await tx.supplier.update({
+          where: { id: purchase.supplierId },
+          data: { currentPayable: new Prisma.Decimal(newPayable) },
+        });
+
+        await tx.supplierLedger.create({
+          data: {
+            supplierId: purchase.supplierId,
+            date: effectiveReturnDate,
+            transactionType: TransactionType.PURCHASE_RETURN,
+            referenceId: pReturn.id,
+            description: `Purchase Return #${returnNumber} (Bill #${purchase.invoiceNumber}): ${reason.trim()}`,
+            debit: new Prisma.Decimal(totalReturnValue),
+            credit: new Prisma.Decimal(0),
+            runningBalance: new Prisma.Decimal(curPayable - totalReturnValue),
+          },
+        });
+
+        if (cashReceivedBack > 0) {
+          await tx.supplierLedger.create({
+            data: {
+              supplierId: purchase.supplierId,
+              date: effectiveReturnDate,
+              transactionType: TransactionType.ADJUSTMENT,
+              referenceId: pReturn.id,
+              description: `Cash In / Refund from Supplier for Return #${returnNumber} (Bill #${purchase.invoiceNumber})`,
+              debit: new Prisma.Decimal(0),
+              credit: new Prisma.Decimal(cashReceivedBack),
+              runningBalance: new Prisma.Decimal(newPayable),
+            },
+          });
+
+          await tx.payment.create({
+            data: {
+              receiptNumber: returnNumber,
+              supplierId: purchase.supplierId,
+              amount: new Prisma.Decimal(cashReceivedBack),
+              paymentMethod: PaymentMethod.CASH,
+              paymentDate: effectiveReturnDate,
+              reference: purchase.invoiceNumber,
+              notes: `[CASH_IN] Refund received for Purchase Return #${returnNumber} (Bill #${purchase.invoiceNumber}): ${reason.trim()}`,
+              recordedById: userId,
+            },
+          });
+        }
+
+        await recalculateSupplierRunningBalance(purchase.supplierId, tx, { syncEntityBalance: false });
+      }
+
+      return pReturn;
+    });
+
+    await logAudit({
+      userId,
+      action: 'PURCHASE_RETURN_RECORDED',
+      entityType: 'PURCHASE_RETURN',
+      entityId: createdReturn.id,
+      details: {
+        returnNumber,
+        invoiceNumber: purchase.invoiceNumber,
+        supplier: purchase.supplier.companyName,
+        totalReturnValue,
+        cashReceivedBack,
+        reason: reason.trim(),
+      },
+      ipAddress: req.ip,
+    });
+
+    clearProductsCache();
+    clearDashboardCache();
+    clearSuppliersCache();
+
+    res.status(201).json({
+      success: true,
+      message: `Purchase Return #${returnNumber} recorded! Stock automatically deducted and Supplier Ledger updated.`,
+      purchaseReturn: createdReturn,
+    });
+  } catch (error: any) {
+    console.error('createPurchaseReturn error:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to process purchase return' });
+  }
+};
+
 // DELETE /api/purchases/:id (Permanent Delete from DB and POS)
 export const deletePurchase = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -460,6 +756,9 @@ export const deletePurchase = async (req: AuthenticatedRequest, res: Response): 
       include: {
         items: true,
         supplier: true,
+        purchaseReturns: {
+          include: { items: true },
+        },
       },
     });
 
@@ -469,13 +768,41 @@ export const deletePurchase = async (req: AuthenticatedRequest, res: Response): 
     }
 
     await prisma.$transaction(async (tx) => {
-      // 1. Revert added stock for each item
+      // Compute already-returned quantities and ledger adjustments so deleting doesn't double-revert
+      const returnedBaseByProd: Record<string, number> = {};
+      const returnIds: string[] = [];
+      let totalReturnedLedgerNet = 0;
+
+      for (const pr of purchase.purchaseReturns || []) {
+        returnIds.push(pr.id);
+        for (const pri of pr.items || []) {
+          const origItem = purchase.items.find((pi) => pi.productId === pri.productId);
+          const prod = await tx.product.findUnique({ where: { id: pri.productId } });
+          const conv = Number(prod?.conversionFactor || 1);
+          const retBase = origItem?.unitType === 'PRIMARY' ? Number(pri.quantity) * conv : Number(pri.quantity);
+          returnedBaseByProd[pri.productId] = (returnedBaseByProd[pri.productId] || 0) + retBase;
+        }
+      }
+
+      if (returnIds.length > 0) {
+        const retLedgers = await tx.supplierLedger.findMany({
+          where: { referenceId: { in: returnIds } },
+        });
+        for (const rl of retLedgers) {
+          // Return reduced payable by (debit - credit)
+          totalReturnedLedgerNet += Number(rl.debit || 0) - Number(rl.credit || 0);
+        }
+      }
+
+      // 1. Revert net added stock for each item (purchased minus already returned)
       for (const item of purchase.items) {
         const prod = await tx.product.findUnique({ where: { id: item.productId } });
         if (prod) {
           const curStock = Number(prod.currentStock);
           const baseQty = Number(item.baseQuantity || item.quantity);
-          const revertedStock = curStock - baseQty;
+          const alreadyReturned = returnedBaseByProd[item.productId] || 0;
+          const netStockToRevert = baseQty - alreadyReturned;
+          const revertedStock = curStock - netStockToRevert;
           await tx.product.update({
             where: { id: item.productId },
             data: { currentStock: new Prisma.Decimal(revertedStock) },
@@ -483,10 +810,10 @@ export const deletePurchase = async (req: AuthenticatedRequest, res: Response): 
         }
       }
 
-      // 2. Revert supplier current payable
+      // 2. Revert supplier current payable (net of returns already credited)
       const curPayable = Number(purchase.supplier.currentPayable || 0);
       const rem = Number(purchase.remainingAmount || 0);
-      const newPayable = curPayable - rem;
+      const newPayable = curPayable - (rem - totalReturnedLedgerNet);
 
       await tx.supplier.update({
         where: { id: purchase.supplierId },
@@ -498,16 +825,16 @@ export const deletePurchase = async (req: AuthenticatedRequest, res: Response): 
         where: { reference: purchase.invoiceNumber },
       });
 
-      // 4. Delete supplier ledger entries linked to this purchase
+      // 4. Delete supplier ledger entries linked to this purchase and its returns
       await tx.supplierLedger.deleteMany({
-        where: { referenceId: purchase.id },
+        where: { referenceId: { in: [purchase.id, ...returnIds] } },
       });
 
       await recalculateSupplierRunningBalance(purchase.supplierId, tx, { syncEntityBalance: false });
 
-      // 5. Delete stock movements linked to this purchase
+      // 5. Delete stock movements linked to this purchase and its returns
       await tx.stockMovement.deleteMany({
-        where: { referenceId: purchase.id },
+        where: { referenceId: { in: [purchase.id, ...returnIds] } },
       });
 
       // 6. Delete purchase return items and returns if any

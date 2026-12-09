@@ -1422,7 +1422,16 @@ export const editSaleInvoice = async (req: AuthenticatedRequest, res: Response):
     const existingSale = await prisma.sale.findUnique({
       where: { id },
       include: {
-        items: true,
+        items: {
+          include: {
+            product: {
+              include: {
+                unit: true,
+                primaryUnit: true,
+              },
+            },
+          },
+        },
         customer: true,
       },
     });
@@ -1448,6 +1457,11 @@ export const editSaleInvoice = async (req: AuthenticatedRequest, res: Response):
     let totalSaleCost = 0;
     const newItemDetails: Array<{
       productId: string;
+      productName: string;
+      sku: string;
+      primaryUnitSymbol: string;
+      unitSymbol: string;
+      conversionFactor: number;
       quantity: number;
       unitType: string;
       baseQuantity: number;
@@ -1460,6 +1474,7 @@ export const editSaleInvoice = async (req: AuthenticatedRequest, res: Response):
     for (const item of data.items) {
       const prod = await prisma.product.findUnique({
         where: { id: item.productId },
+        include: { unit: true, primaryUnit: true },
       });
       if (!prod) {
         res.status(404).json({ success: false, message: `Product not found: ${item.productId}` });
@@ -1484,6 +1499,11 @@ export const editSaleInvoice = async (req: AuthenticatedRequest, res: Response):
 
       newItemDetails.push({
         productId: prod.id,
+        productName: prod.name,
+        sku: prod.sku || '',
+        primaryUnitSymbol: prod.primaryUnit?.symbol || 'Ctn',
+        unitSymbol: prod.unit?.symbol || 'Pcs',
+        conversionFactor,
         quantity: item.quantity,
         unitType,
         baseQuantity,
@@ -1801,6 +1821,56 @@ export const editSaleInvoice = async (req: AuthenticatedRequest, res: Response):
       return updatedSale;
     });
 
+    const beforeSnapshot = {
+      versionDate: existingSale.updatedAt || existingSale.createdAt || existingSale.saleDate,
+      saleDate: existingSale.saleDate,
+      customerName: existingSale.customer?.shopName || '',
+      totalAmount: Number(existingSale.totalAmount),
+      discount: Number(existingSale.discount || 0),
+      netAmount: Number(existingSale.netAmount),
+      receivedAmount: Number(existingSale.receivedAmount || 0),
+      remainingBalance: Number(existingSale.remainingBalance || 0),
+      paymentMethod: existingSale.paymentMethod,
+      notes: existingSale.notes || '',
+      items: (existingSale.items || []).map((it: any) => ({
+        productId: it.productId,
+        productName: it.product?.name || 'Product',
+        sku: it.product?.sku || '',
+        primaryUnitSymbol: it.product?.primaryUnit?.symbol || 'Ctn',
+        unitSymbol: it.product?.unit?.symbol || 'Pcs',
+        conversionFactor: Number(it.product?.conversionFactor || 1),
+        unitType: it.unitType,
+        quantity: Number(it.quantity),
+        unitPrice: Number(it.unitPrice),
+        totalPrice: Number(it.totalPrice),
+      })),
+    };
+
+    const afterSnapshot = {
+      versionDate: new Date().toISOString(),
+      saleDate,
+      customerName: newCustomer.shopName,
+      totalAmount: totalSaleAmount,
+      discount: billDiscount,
+      netAmount,
+      receivedAmount: data.receivedAmount,
+      remainingBalance,
+      paymentMethod: data.paymentMethod,
+      notes: data.notes || '',
+      items: newItemDetails.map((it) => ({
+        productId: it.productId,
+        productName: it.productName,
+        sku: it.sku,
+        primaryUnitSymbol: it.primaryUnitSymbol,
+        unitSymbol: it.unitSymbol,
+        conversionFactor: it.conversionFactor,
+        unitType: it.unitType,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        totalPrice: it.totalPrice,
+      })),
+    };
+
     await logAudit({
       userId: req.user?.id,
       action: 'SALE_EDITED_BY_ADMIN',
@@ -1810,6 +1880,9 @@ export const editSaleInvoice = async (req: AuthenticatedRequest, res: Response):
         invoiceNumber: existingSale.invoiceNumber,
         newCustomer: data.customerId,
         newNetAmount: netAmount,
+        editedByName: req.user?.fullName || req.user?.username || 'Admin',
+        before: beforeSnapshot,
+        after: afterSnapshot,
       },
       ipAddress: req.ip,
     });

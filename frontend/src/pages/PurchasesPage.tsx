@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../services/api';
 import { Supplier, Product } from '../types';
-import { ShoppingBag, Plus, Calendar, Trash2, AlertCircle, CheckCircle, Building2, Eye, Printer, FileText, Search, RefreshCw, Download, Percent, Gift, Check } from 'lucide-react';
+import { ShoppingBag, Plus, Calendar, Trash2, AlertCircle, CheckCircle, Building2, Eye, Printer, FileText, Search, RefreshCw, Download, Percent, Gift, Check, RotateCcw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { exportPurchasesPDF } from '../utils/pdfExportUtils';
 import { SearchableProductSelect } from '../components/SearchableProductSelect';
@@ -23,6 +24,28 @@ export const PurchasesPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [selectedPurchase, setSelectedPurchase] = useState<any | null>(null);
+
+  // Purchase Return Modal State (سپلائر کو مال واپسی)
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [returnTargetPurchase, setReturnTargetPurchase] = useState<any | null>(null);
+  const [returnItems, setReturnItems] = useState<Array<{
+    productId: string;
+    productName: string;
+    unitLabel: string;
+    purchasedQty: number;
+    alreadyReturnedQty: number;
+    maxReturnable: number;
+    returnQty: string;
+    unitCost: string;
+  }>>([]);
+  const [returnReason, setReturnReason] = useState('');
+  const [returnCashBack, setReturnCashBack] = useState('0');
+  const [returnDate, setReturnDate] = useState(() => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  });
+  const [submittingReturn, setSubmittingReturn] = useState(false);
 
   // Filters & Search
   const [search, setSearch] = useState('');
@@ -400,6 +423,106 @@ export const PurchasesPage: React.FC = () => {
     }
   };
 
+  const openPurchaseReturnModal = (purchase: any) => {
+    const returnedByProd: Record<string, number> = {};
+    for (const pr of purchase.purchaseReturns || []) {
+      for (const pri of pr.items || []) {
+        returnedByProd[pri.productId] = (returnedByProd[pri.productId] || 0) + Number(pri.quantity || 0);
+      }
+    }
+
+    const mapped = (purchase.items || []).map((it: any) => {
+      const purchasedQty = Number(it.quantity || 0);
+      const alreadyRet = returnedByProd[it.productId] || 0;
+      const maxRet = Math.max(0, purchasedQty - alreadyRet);
+      const isPrimary = it.unitType === 'PRIMARY';
+      const unitLabel = isPrimary
+        ? `${it.product?.primaryUnit?.symbol || 'Ctn'} (${Number(it.product?.conversionFactor) || 1} ${it.product?.unit?.symbol || 'Pcs'})`
+        : (it.product?.unit?.symbol || 'Pcs');
+
+      return {
+        productId: it.productId,
+        productName: it.product?.name || 'Product',
+        unitLabel,
+        purchasedQty,
+        alreadyReturnedQty: alreadyRet,
+        maxReturnable: maxRet,
+        returnQty: '0',
+        unitCost: String(Number(it.unitCost || 0)),
+      };
+    });
+
+    setReturnTargetPurchase(purchase);
+    setReturnItems(mapped);
+    setReturnReason('');
+    setReturnCashBack('0');
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    setReturnDate(now.toISOString().slice(0, 16));
+    setShowReturnModal(true);
+  };
+
+  const totalReturnValuePreview = returnItems.reduce((sum, it) => {
+    const q = Math.max(0, parseFloat(it.returnQty || '0') || 0);
+    const c = Math.max(0, parseFloat(it.unitCost || '0') || 0);
+    return sum + q * c;
+  }, 0);
+
+  const handleSubmitPurchaseReturn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!returnTargetPurchase) return;
+
+    const selectedToReturn = returnItems
+      .filter((it) => (parseFloat(it.returnQty || '0') || 0) > 0)
+      .map((it) => ({
+        productId: it.productId,
+        quantity: parseFloat(it.returnQty),
+        unitCost: parseFloat(it.unitCost || '0'),
+      }));
+
+    if (selectedToReturn.length === 0) {
+      setOperationError('Kam az kam 1 item ki return quantity darj karein.');
+      return;
+    }
+
+    if (!returnReason.trim()) {
+      setOperationError('Return ki wajah (Reason) likhna lazmi hai.');
+      return;
+    }
+
+    setSubmittingReturn(true);
+    setOperationError('');
+    try {
+      let formattedDate = returnDate;
+      if (formattedDate && !formattedDate.includes('Z') && !formattedDate.includes('+')) {
+        if (formattedDate.length === 16) formattedDate += ':00';
+        formattedDate += '+05:00';
+      }
+
+      const res = await api.post('/purchases/return', {
+        purchaseId: returnTargetPurchase.id,
+        reason: returnReason.trim(),
+        items: selectedToReturn,
+        cashReceivedBack: parseFloat(returnCashBack || '0') || 0,
+        returnDate: formattedDate,
+      });
+
+      if (res.data?.success) {
+        setShowReturnModal(false);
+        setReturnTargetPurchase(null);
+        setSelectedPurchase(null);
+        setOperationSuccess(res.data.message || 'Purchase Return darj ho gaya, stock kam ho gaya aur supplier ledger update ho gaya!');
+        loadPurchases();
+        sessionStorage.removeItem('rot_cached_products');
+        loadMeta();
+      }
+    } catch (err: any) {
+      setOperationError(err.response?.data?.message || 'Purchase return record nahi ho saka.');
+    } finally {
+      setSubmittingReturn(false);
+    }
+  };
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
@@ -641,6 +764,22 @@ export const PurchasesPage: React.FC = () => {
                         </span>
                       </div>
                     )}
+                    {Array.isArray(p.purchaseReturns) && p.purchaseReturns.length > 0 && (
+                      <div style={{ marginTop: '2px' }}>
+                        <span style={{
+                          backgroundColor: '#fef3c7',
+                          color: '#b45309',
+                          border: '1px solid #fcd34d',
+                          borderRadius: '4px',
+                          fontSize: '0.68rem',
+                          fontWeight: 800,
+                          padding: '1px 5px',
+                          display: 'inline-block'
+                        }}>
+                          ↩️ Returned: Rs. {p.purchaseReturns.reduce((s: number, pr: any) => s + Number(pr.totalAmount || 0), 0).toLocaleString()}
+                        </span>
+                      </div>
+                    )}
                   </td>
                   <td>
                     <div style={{ fontWeight: 600 }}>{new Date(p.purchaseDate).toLocaleDateString()}</div>
@@ -680,6 +819,27 @@ export const PurchasesPage: React.FC = () => {
                       >
                         <Eye size={13} /> View
                       </button>
+                      {canEditPurchase && (
+                        <button
+                          type="button"
+                          onClick={() => openPurchaseReturnModal(p)}
+                          className="btn btn-sm"
+                          style={{
+                            padding: '4px 8px',
+                            backgroundColor: '#fffbeb',
+                            color: '#b45309',
+                            border: '1px solid #fcd34d',
+                            fontWeight: 700,
+                            fontSize: '0.78rem',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px'
+                          }}
+                          title="Return purchased items back to supplier (Stock & Ledger auto-adjust)"
+                        >
+                          <RotateCcw size={13} /> Return
+                        </button>
+                      )}
                       {canDeletePurchase && (
                         <button
                           onClick={() => handleDeletePurchase(p.id, p.invoiceNumber)}
@@ -1715,7 +1875,25 @@ export const PurchasesPage: React.FC = () => {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {canEditPurchase && (
+                  <button
+                    type="button"
+                    onClick={() => openPurchaseReturnModal(selectedPurchase)}
+                    className="btn btn-sm"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontWeight: 700,
+                      backgroundColor: '#fffbeb',
+                      color: '#b45309',
+                      border: '1px solid #fcd34d'
+                    }}
+                  >
+                    <RotateCcw size={15} /> Return Items / واپسی
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -2091,6 +2269,32 @@ export const PurchasesPage: React.FC = () => {
                         </div>
                       </div>
                     </div>
+
+                    {Array.isArray(selectedPurchase.purchaseReturns) && selectedPurchase.purchaseReturns.length > 0 && (
+                      <div style={{
+                        backgroundColor: '#fffbeb',
+                        border: '1.5px solid #fcd34d',
+                        borderRadius: '8px',
+                        padding: '10px 12px',
+                        marginBottom: '16px',
+                        fontSize: '11.5px',
+                      }}>
+                        <div style={{ fontWeight: 800, color: '#92400e', marginBottom: '6px' }}>
+                          ↩️ Recorded Purchase Returns (واپس کیا گیا مال):
+                        </div>
+                        {selectedPurchase.purchaseReturns.map((pr: any) => (
+                          <div key={pr.id} style={{ borderTop: '1px dashed #fde68a', paddingTop: '5px', marginTop: '5px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: '#78350f' }}>
+                              <span>#{pr.returnNumber} ({new Date(pr.returnDate).toLocaleDateString()}) — {pr.reason}</span>
+                              <span>- Rs. {Number(pr.totalAmount).toLocaleString()}</span>
+                            </div>
+                            <div style={{ fontSize: '10.5px', color: '#92400e', marginTop: '2px' }}>
+                              {(pr.items || []).map((ri: any) => `${ri.product?.name || 'Item'} × ${Number(ri.quantity)}`).join(', ')}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </>
                 );
               })()}
@@ -2119,6 +2323,215 @@ export const PurchasesPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Purchase Return Modal (سپلائر کو مال واپسی) */}
+      {showReturnModal && returnTargetPurchase && typeof document !== 'undefined' && createPortal(
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.72)',
+          backdropFilter: 'blur(3px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 99999,
+          padding: '16px',
+        }}>
+          <div style={{
+            backgroundColor: '#ffffff',
+            borderRadius: '16px',
+            width: '100%',
+            maxWidth: '760px',
+            maxHeight: '92vh',
+            overflowY: 'auto',
+            padding: '22px 20px',
+            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+            boxSizing: 'border-box',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ width: '38px', height: '38px', borderRadius: '10px', backgroundColor: '#fef3c7', color: '#b45309', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <RotateCcw size={20} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800, color: '#0f172a' }}>
+                    Return Inward Maal to Supplier (سپلائر کو مال واپسی)
+                  </h3>
+                  <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                    Bill: <b>#{returnTargetPurchase.invoiceNumber}</b> | Supplier: <b>{returnTargetPurchase.supplier?.companyName}</b>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReturnModal(false)}
+                style={{ background: 'none', border: 'none', fontSize: '1.3rem', cursor: 'pointer', color: '#64748b', fontWeight: 700 }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitPurchaseReturn}>
+              <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '10px 12px', fontSize: '0.8rem', color: '#92400e', marginBottom: '14px' }}>
+                💡 واپسی درج کرتے ہی <b>اسٹاک خودکار طور پر کم ہو جائے گا</b> اور <b>سپلائر کا واجب الادا بیلنس (Payable)</b> کھاتے میں کم ہو جائے گا۔
+              </div>
+
+              <div className="table-container" style={{ marginBottom: '14px', maxHeight: '280px', overflowY: 'auto' }}>
+                <table className="data-table" style={{ fontSize: '0.82rem' }}>
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th style={{ textAlign: 'center' }}>Purchased</th>
+                      <th style={{ textAlign: 'center' }}>Returned</th>
+                      <th style={{ textAlign: 'center' }}>Max Return</th>
+                      <th style={{ textAlign: 'center', width: '110px' }}>Return Qty</th>
+                      <th style={{ textAlign: 'right', width: '120px' }}>Unit Cost (Rs.)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {returnItems.map((it, idx) => (
+                      <tr key={it.productId}>
+                        <td>
+                          <div style={{ fontWeight: 700, color: '#0f172a' }}>{it.productName}</div>
+                          <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{it.unitLabel}</div>
+                        </td>
+                        <td style={{ textAlign: 'center', fontWeight: 600 }}>{it.purchasedQty}</td>
+                        <td style={{ textAlign: 'center', color: '#b45309', fontWeight: 700 }}>{it.alreadyReturnedQty}</td>
+                        <td style={{ textAlign: 'center', color: '#059669', fontWeight: 800 }}>{it.maxReturnable}</td>
+                        <td>
+                          <input
+                            type="number"
+                            min="0"
+                            max={it.maxReturnable}
+                            step="any"
+                            className="form-control"
+                            style={{ textAlign: 'center', fontWeight: 800, padding: '5px 6px' }}
+                            value={it.returnQty}
+                            disabled={it.maxReturnable <= 0}
+                            onChange={(e) => {
+                              const next = [...returnItems];
+                              next[idx].returnQty = e.target.value;
+                              setReturnItems(next);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            className="form-control"
+                            style={{ textAlign: 'right', fontWeight: 700, padding: '5px 6px' }}
+                            value={it.unitCost}
+                            onChange={(e) => {
+                              const next = [...returnItems];
+                              next[idx].unitCost = e.target.value;
+                              setReturnItems(next);
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="modal-grid-2col">
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ fontWeight: 700 }}>Return Date & Time (تاریخ و وقت) *</label>
+                  <input
+                    type="datetime-local"
+                    className="form-control"
+                    value={returnDate}
+                    onChange={(e) => setReturnDate(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ fontWeight: 700 }}>Cash Refund Received (اگر سپلائر سے نقد واپس ملے)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    className="form-control"
+                    placeholder="0 (Leave 0 to reduce Supplier Khata Payable)"
+                    value={returnCashBack}
+                    onChange={(e) => setReturnCashBack(e.target.value)}
+                  />
+                  <small style={{ color: '#64748b', fontSize: '0.72rem' }}>0 رکھنے پر پوری رقم سپلائر کے واجب الادا کھاتے سے کم ہو جائے گی۔</small>
+                </div>
+              </div>
+
+              <div className="form-group" style={{ marginBottom: '14px' }}>
+                <label className="form-label" style={{ fontWeight: 700 }}>Reason / Wajah (واپسی کی وجہ) *</label>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                  {['Damaged / خراب مال', 'Wrong Item / غلط آئٹم', 'Excess Stock / زائد مال', 'Packing Leak'].map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setReturnReason(tag)}
+                      className="btn btn-outline btn-sm"
+                      style={{ fontSize: '0.72rem', padding: '2px 8px' }}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="e.g. Damaged packing / Wrong grade returned to company..."
+                  value={returnReason}
+                  onChange={(e) => setReturnReason(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div style={{
+                backgroundColor: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                borderRadius: '10px',
+                padding: '12px 14px',
+                marginBottom: '16px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '10px'
+              }}>
+                <div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Total Return Value (کل واپسی مالیت):</div>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 900, color: '#0f172a' }}>
+                    Rs. {totalReturnValuePreview.toLocaleString()}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Supplier Payable Reduction (کھاتے میں کمی):</div>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#059669' }}>
+                    - Rs. {Math.max(0, totalReturnValuePreview - (parseFloat(returnCashBack || '0') || 0)).toLocaleString()}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => setShowReturnModal(false)} className="btn btn-outline">
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingReturn || totalReturnValuePreview <= 0}
+                  className="btn btn-warning"
+                  style={{ fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <RotateCcw size={15} />
+                  {submittingReturn ? 'Processing Return...' : 'Confirm Purchase Return (اسٹاک اور کھاتہ اپڈیٹ کریں)'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
