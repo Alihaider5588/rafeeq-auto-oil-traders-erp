@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { stripAllInternalTags } from '../utils/tagUtils';
 import {
   FileText,
   Download,
@@ -321,7 +322,7 @@ export const CataloguePage: React.FC = () => {
       if (cols.stock) row.push(`${Number(p.currentStock || 0)} ${p.unit?.symbol || ''}`);
       if (cols.purchasePrice) row.push(`Rs. ${Number(p.purchasePrice || 0).toLocaleString()}`);
       if (cols.salePrice) row.push(`Rs. ${Number(p.salePrice || 0).toLocaleString()}`);
-      if (cols.specifications) row.push(p.specifications || p.description || 'Standard lubricant');
+      if (cols.specifications) row.push(stripAllInternalTags(p.specifications) || stripAllInternalTags(p.description) || 'Standard lubricant');
 
       return row;
     });

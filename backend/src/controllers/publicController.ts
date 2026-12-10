@@ -3,6 +3,53 @@ import { Prisma } from '@prisma/client';
 import prisma from '../utils/prisma';
 import { z } from 'zod';
 
+/**
+ * Strips internal bracketed JSON metadata tags (e.g. [FOC_META:{...}], [BATCH_PRICING:{...}])
+ * so internal purchase costs, supplier names, and batch info are never exposed publicly.
+ */
+function stripInternalTags(text?: string | null): string {
+  if (!text) return '';
+  let current = text;
+  const knownTags = ['FOC_META', 'BATCH_PRICING', 'PURCHASE_FOC', 'DELIVERY_META', 'FOC_ITEMS', 'SPLIT_PAY', 'CREDIT_META'];
+  for (const tag of knownTags) {
+    const prefix = `[${tag}:`;
+    while (true) {
+      const startIdx = current.indexOf(prefix);
+      if (startIdx === -1) break;
+      const contentStart = startIdx + prefix.length;
+      const firstChar = current[contentStart];
+      if (firstChar === '{' || firstChar === '[') {
+        const closeChar = firstChar === '{' ? '}' : ']';
+        let depth = 0;
+        let endIdx = -1;
+        for (let i = contentStart; i < current.length; i++) {
+          if (current[i] === firstChar) depth++;
+          else if (current[i] === closeChar) {
+            depth--;
+            if (depth === 0) {
+              endIdx = current[i + 1] === ']' ? i + 2 : i + 1;
+              break;
+            }
+          }
+        }
+        if (endIdx !== -1) {
+          current = (current.slice(0, startIdx) + current.slice(endIdx)).trim();
+          continue;
+        }
+      }
+      const fallbackEnd = current.indexOf(']', contentStart);
+      if (fallbackEnd !== -1) {
+        current = (current.slice(0, startIdx) + current.slice(fallbackEnd + 1)).trim();
+      } else {
+        // Malformed unclosed internal tag - truncate trailing tag text safely
+        current = current.slice(0, startIdx).trim();
+        break;
+      }
+    }
+  }
+  return current.replace(/\s{2,}/g, ' ').trim();
+}
+
 const inquirySchema = z.object({
   name: z.string().min(2, 'Name is required'),
   phone: z.string().min(5, 'Valid phone number is required'),
@@ -98,8 +145,8 @@ export const getPublicProducts = async (req: Request, res: Response): Promise<vo
       primaryUnit: p.primaryUnit?.name || null,
       primaryUnitSymbol: p.primaryUnit?.symbol || null,
       conversionFactor: Number(p.conversionFactor || 1),
-      description: p.description || '',
-      specifications: p.specifications || '',
+      description: stripInternalTags(p.description),
+      specifications: stripInternalTags(p.specifications),
       imageUrl: p.imageUrl || null,
       inStock: Number(p.currentStock) > 0,
       currentStock: Number(p.currentStock || 0),
@@ -176,8 +223,8 @@ export const getPublicProductById = async (req: Request, res: Response): Promise
       primaryUnit: product.primaryUnit?.name || null,
       primaryUnitSymbol: product.primaryUnit?.symbol || null,
       conversionFactor: Number(product.conversionFactor || 1),
-      description: product.description || '',
-      specifications: product.specifications || '',
+      description: stripInternalTags(product.description),
+      specifications: stripInternalTags(product.specifications),
       imageUrl: product.imageUrl || null,
       inStock: Number(product.currentStock) > 0,
       currentStock: Number(product.currentStock || 0),

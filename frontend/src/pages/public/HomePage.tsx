@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { OnlineOrderModal } from '../../components/public/OnlineOrderModal';
+import { stripAllInternalTags } from '../../utils/tagUtils';
 
 interface PublicProduct {
   id: string;
@@ -837,7 +838,9 @@ export const HomePage: React.FC = () => {
             </div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(265px, 1fr))', gap: '24px' }}>
-              {products.map((p) => (
+              {products.map((p) => {
+                const cleanSpecs = stripAllInternalTags(p.specifications);
+                return (
                 <div
                   key={p.id}
                   className="premium-hover-card"
@@ -848,28 +851,29 @@ export const HomePage: React.FC = () => {
                     overflow: 'hidden',
                     display: 'flex',
                     flexDirection: 'column',
+                    minWidth: 0,
                     boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
                   }}
                 >
-                  {/* Product Image Area */}
-                  <div style={{
-                    height: '215px',
-                    backgroundColor: '#f8fafc',
-                    position: 'relative',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderBottom: '1px solid #f1f5f9'
-                  }}>
+                  {/* Product Image Area - Studio Seamless Fit */}
+                  <div className="product-media-stage">
                     {p.imageUrl ? (
-                      <img
-                        src={getMediaUrl(p.imageUrl)}
-                        alt={`${p.name} - Wholesale Engine Oil Okara`}
-                        onError={(e) => {
-                          (e.target as HTMLElement).style.display = 'none';
-                        }}
-                        style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '14px' }}
-                      />
+                      <>
+                        <img
+                          src={getMediaUrl(p.imageUrl)}
+                          alt=""
+                          aria-hidden="true"
+                          className="product-media-bg"
+                        />
+                        <img
+                          src={getMediaUrl(p.imageUrl)}
+                          alt={`${p.name} - Wholesale Engine Oil Okara`}
+                          onError={(e) => {
+                            (e.target as HTMLElement).style.display = 'none';
+                          }}
+                          className="product-media-fg"
+                        />
+                      </>
                     ) : (
                       <div style={{ textAlign: 'center', padding: '20px', color: '#94a3b8' }}>
                         <Droplet size={58} color="#d97706" style={{ marginBottom: '8px', opacity: 0.85 }} />
@@ -881,47 +885,50 @@ export const HomePage: React.FC = () => {
                     {/* Stock Status Badge */}
                     <div style={{
                       position: 'absolute',
-                      top: '12px',
-                      right: '12px',
+                      top: '10px',
+                      right: '10px',
+                      zIndex: 2,
                       backgroundColor: p.inStock ? '#16a34a' : '#ef4444',
                       color: '#ffffff',
-                      fontSize: '0.72rem',
+                      fontSize: '0.7rem',
                       fontWeight: 800,
                       padding: '4px 10px',
                       borderRadius: '14px',
-                      boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
                     }}>
                       {p.inStock ? '● In Stock' : 'Out of Stock'}
                     </div>
 
                     <div style={{
                       position: 'absolute',
-                      top: '12px',
-                      left: '12px',
-                      backgroundColor: '#0f172a',
+                      top: '10px',
+                      left: '10px',
+                      zIndex: 2,
+                      backgroundColor: 'rgba(15, 23, 42, 0.9)',
                       color: '#f8fafc',
-                      fontSize: '0.72rem',
+                      fontSize: '0.7rem',
                       fontWeight: 800,
                       padding: '4px 10px',
                       borderRadius: '6px',
+                      boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
                     }}>
                       {p.category}
                     </div>
                   </div>
 
                   {/* Product Details Content */}
-                  <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                       {p.brand} • SKU: {p.sku}
                     </div>
 
-                    <h3 style={{ fontSize: '1.08rem', fontWeight: 900, color: '#0f172a', margin: '6px 0 10px 0', lineHeight: 1.35 }}>
+                    <h3 style={{ fontSize: '1.08rem', fontWeight: 900, color: '#0f172a', margin: '6px 0 10px 0', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
                       {p.name}
                     </h3>
 
-                    {p.specifications && (
-                      <div style={{ fontSize: '0.8rem', color: '#475569', marginBottom: '14px', backgroundColor: '#f8fafc', padding: '8px 12px', borderRadius: '6px', border: '1px solid #f1f5f9', lineHeight: 1.5 }}>
-                        {p.specifications}
+                    {cleanSpecs && (
+                      <div style={{ fontSize: '0.8rem', color: '#475569', marginBottom: '14px', backgroundColor: '#f8fafc', padding: '8px 12px', borderRadius: '6px', border: '1px solid #f1f5f9', lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+                        {cleanSpecs}
                       </div>
                     )}
 
@@ -1010,7 +1017,8 @@ export const HomePage: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              ))}
+              );
+              })}
             </div>
           )}
 

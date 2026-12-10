@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api, getMediaUrl } from '../../services/api';
 import { OnlineOrderModal } from '../../components/public/OnlineOrderModal';
+import { stripAllInternalTags } from '../../utils/tagUtils';
 import {
   Droplet,
   ShieldCheck,
@@ -114,26 +115,28 @@ export const ProductDetailPage: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '48px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '36px', boxShadow: '0 4px 16px rgba(0,0,0,0.04)' }}>
         {/* Left: Product Image / Visual Showcase */}
         <div>
-          <div style={{
+          <div className="product-media-stage" style={{
             height: '380px',
-            backgroundColor: '#f8fafc',
             border: '1px solid #e2e8f0',
-            borderRadius: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            position: 'relative',
-            overflow: 'hidden',
+            borderRadius: '14px',
           }}>
             {product.imageUrl ? (
-              <img
-                src={getMediaUrl(product.imageUrl)}
-                alt={product.name}
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = 'none';
-                }}
-                style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '20px' }}
-              />
+              <>
+                <img
+                  src={getMediaUrl(product.imageUrl)}
+                  alt=""
+                  aria-hidden="true"
+                  className="product-media-bg"
+                />
+                <img
+                  src={getMediaUrl(product.imageUrl)}
+                  alt={product.name}
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = 'none';
+                  }}
+                  className="product-media-fg"
+                />
+              </>
             ) : (
               <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8' }}>
                 <Droplet size={84} color="#d97706" style={{ marginBottom: '14px', opacity: 0.85 }} />
@@ -146,12 +149,14 @@ export const ProductDetailPage: React.FC = () => {
               position: 'absolute',
               top: '16px',
               right: '16px',
+              zIndex: 2,
               backgroundColor: product.inStock ? '#22c55e' : '#ef4444',
               color: '#ffffff',
               fontSize: '0.8rem',
               fontWeight: 800,
               padding: '4px 12px',
               borderRadius: '20px',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
             }}>
               {product.inStock ? '● In Stock at Okara Depot' : 'Currently Out of Stock'}
             </div>
@@ -224,21 +229,21 @@ export const ProductDetailPage: React.FC = () => {
           </div>
 
           {/* Description */}
-          {product.description && (
+          {stripAllInternalTags(product.description) && (
             <div style={{ marginBottom: '20px' }}>
               <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>Product Overview</h3>
               <p style={{ fontSize: '0.9rem', color: '#475569', lineHeight: 1.6, margin: 0 }}>
-                {product.description}
+                {stripAllInternalTags(product.description)}
               </p>
             </div>
           )}
 
           {/* Specifications Table */}
-          {product.specifications && (
+          {stripAllInternalTags(product.specifications) && (
             <div style={{ marginBottom: '28px' }}>
               <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>Technical Specifications</h3>
-              <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px 16px', fontSize: '0.88rem', color: '#334155', lineHeight: 1.6 }}>
-                {product.specifications}
+              <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px 16px', fontSize: '0.88rem', color: '#334155', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+                {stripAllInternalTags(product.specifications)}
               </div>
             </div>
           )}

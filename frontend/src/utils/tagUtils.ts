@@ -78,3 +78,14 @@ export const removeJsonTag = (text: string | undefined | null, tagName: string):
   }
   return currentText;
 };
+
+const INTERNAL_PRODUCT_TAGS = ['FOC_META', 'BATCH_PRICING', 'PURCHASE_FOC', 'DELIVERY_META', 'FOC_ITEMS', 'SPLIT_PAY', 'CREDIT_META'];
+
+export const stripAllInternalTags = (text: string | undefined | null): string => {
+  if (!text) return '';
+  let clean = text;
+  for (const tag of INTERNAL_PRODUCT_TAGS) {
+    clean = removeJsonTag(clean, tag);
+  }
+  return clean.replace(/\s{2,}/g, ' ').trim();
+};

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, getMediaUrl } from '../../services/api';
 import { OnlineOrderModal } from '../../components/public/OnlineOrderModal';
 import { useCart } from '../../context/CartContext';
+import { stripAllInternalTags } from '../../utils/tagUtils';
 import {
   Search,
   Filter,
@@ -314,7 +315,9 @@ export const ProductsCatalogPage: React.FC = () => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '24px' }}>
-            {filteredProducts.map((p) => (
+            {filteredProducts.map((p) => {
+              const cleanSpecs = stripAllInternalTags(p.specifications);
+              return (
               <div
                 key={p.id}
                 className="premium-hover-card"
@@ -325,28 +328,29 @@ export const ProductsCatalogPage: React.FC = () => {
                   overflow: 'hidden',
                   display: 'flex',
                   flexDirection: 'column',
+                  minWidth: 0,
                   boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
                 }}
               >
-                {/* Image / Placeholder Header */}
-                <div style={{
-                  height: '200px',
-                  backgroundColor: '#f8fafc',
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderBottom: '1px solid #f1f5f9'
-                }}>
+                {/* Image / Placeholder Header - Studio Seamless Fit */}
+                <div className="product-media-stage" style={{ height: '215px' }}>
                   {p.imageUrl ? (
-                    <img
-                      src={getMediaUrl(p.imageUrl)}
-                      alt={p.name}
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = 'none';
-                      }}
-                      style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '14px' }}
-                    />
+                    <>
+                      <img
+                        src={getMediaUrl(p.imageUrl)}
+                        alt=""
+                        aria-hidden="true"
+                        className="product-media-bg"
+                      />
+                      <img
+                        src={getMediaUrl(p.imageUrl)}
+                        alt={p.name}
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                        }}
+                        className="product-media-fg"
+                      />
+                    </>
                   ) : (
                     <div style={{ textAlign: 'center', padding: '20px', color: '#94a3b8' }}>
                       <Droplet size={56} color="#d97706" style={{ marginBottom: '8px', opacity: 0.8 }} />
@@ -357,27 +361,30 @@ export const ProductsCatalogPage: React.FC = () => {
                   {/* Stock Status Badge */}
                   <div style={{
                     position: 'absolute',
-                    top: '12px',
-                    right: '12px',
+                    top: '10px',
+                    right: '10px',
+                    zIndex: 2,
                     backgroundColor: p.inStock ? '#22c55e' : '#ef4444',
                     color: '#ffffff',
-                    fontSize: '0.72rem',
+                    fontSize: '0.7rem',
                     fontWeight: 800,
-                    padding: '3px 8px',
+                    padding: '3px 9px',
                     borderRadius: '12px',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
                   }}>
                     {p.inStock ? '● In Stock' : 'Out of Stock'}
                   </div>
 
                   <div style={{
                     position: 'absolute',
-                    top: '12px',
-                    left: '12px',
-                    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                    top: '10px',
+                    left: '10px',
+                    zIndex: 2,
+                    backgroundColor: 'rgba(15, 23, 42, 0.9)',
                     color: '#f8fafc',
-                    fontSize: '0.72rem',
+                    fontSize: '0.7rem',
                     fontWeight: 700,
-                    padding: '3px 8px',
+                    padding: '3px 9px',
                     borderRadius: '6px',
                   }}>
                     {p.category}
@@ -385,18 +392,18 @@ export const ProductsCatalogPage: React.FC = () => {
                 </div>
 
                 {/* Details Content */}
-                <div style={{ padding: '18px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                <div style={{ padding: '18px', flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
                     {p.brand} • SKU: {p.sku}
                   </div>
 
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', margin: '6px 0 10px 0', lineHeight: 1.3 }}>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', margin: '6px 0 10px 0', lineHeight: 1.3, overflowWrap: 'anywhere' }}>
                     {p.name}
                   </h3>
 
-                  {p.specifications && (
-                    <div style={{ fontSize: '0.8rem', color: '#475569', marginBottom: '14px', backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '6px', border: '1px solid #f1f5f9' }}>
-                      {p.specifications}
+                  {cleanSpecs && (
+                    <div style={{ fontSize: '0.8rem', color: '#475569', marginBottom: '14px', backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '6px', border: '1px solid #f1f5f9', overflowWrap: 'anywhere' }}>
+                      {cleanSpecs}
                     </div>
                   )}
 
@@ -479,7 +486,8 @@ export const ProductsCatalogPage: React.FC = () => {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {selectedProductForOrder && (
