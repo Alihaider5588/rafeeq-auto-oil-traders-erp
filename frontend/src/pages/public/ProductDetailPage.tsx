@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api, getMediaUrl } from '../../services/api';
 import { OnlineOrderModal } from '../../components/public/OnlineOrderModal';
-import { SmartProductImage } from '../../components/SmartProductImage';
 import { stripAllInternalTags } from '../../utils/tagUtils';
 import {
   Droplet,
@@ -116,18 +115,33 @@ export const ProductDetailPage: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '48px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '36px', boxShadow: '0 4px 16px rgba(0,0,0,0.04)' }}>
         {/* Left: Product Image / Visual Showcase */}
         <div>
-          <div className="product-media-stage" style={{
+          <div style={{
             height: '380px',
+            backgroundColor: '#f8fafc',
             border: '1px solid #e2e8f0',
-            borderRadius: '14px',
+            borderRadius: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            position: 'relative',
+            overflow: 'hidden',
           }}>
-            <SmartProductImage
-              src={product.imageUrl ? getMediaUrl(product.imageUrl) : null}
-              alt={product.name}
-              brand={product.brand}
-              subtitle="Official Certified Lubricant"
-              iconSize={84}
-            />
+            {product.imageUrl ? (
+              <img
+                src={getMediaUrl(product.imageUrl)}
+                alt={product.name}
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = 'none';
+                }}
+                style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '20px' }}
+              />
+            ) : (
+              <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8' }}>
+                <Droplet size={84} color="#d97706" style={{ marginBottom: '14px', opacity: 0.85 }} />
+                <div style={{ fontSize: '1rem', fontWeight: 800, color: '#475569' }}>{product.brand}</div>
+                <div style={{ fontSize: '0.85rem', color: '#94a3b8', marginTop: '4px' }}>Official Certified Lubricant</div>
+              </div>
+            )}
 
             <div style={{
               position: 'absolute',

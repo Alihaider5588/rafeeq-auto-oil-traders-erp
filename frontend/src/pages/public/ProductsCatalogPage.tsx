@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, getMediaUrl } from '../../services/api';
 import { OnlineOrderModal } from '../../components/public/OnlineOrderModal';
-import { SmartProductImage } from '../../components/SmartProductImage';
 import { useCart } from '../../context/CartContext';
 import { stripAllInternalTags } from '../../utils/tagUtils';
 import {
@@ -333,14 +332,31 @@ export const ProductsCatalogPage: React.FC = () => {
                   boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
                 }}
               >
-                {/* Image / Placeholder Header - Smart Auto-Adjust Fit */}
-                <div className="product-media-stage" style={{ height: '220px' }}>
-                  <SmartProductImage
-                    src={p.imageUrl ? getMediaUrl(p.imageUrl) : null}
-                    alt={p.name}
-                    brand={p.brand}
-                    iconSize={56}
-                  />
+                {/* Image / Placeholder Header */}
+                <div style={{
+                  height: '200px',
+                  backgroundColor: '#f8fafc',
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderBottom: '1px solid #f1f5f9'
+                }}>
+                  {p.imageUrl ? (
+                    <img
+                      src={getMediaUrl(p.imageUrl)}
+                      alt={p.name}
+                      onError={(e) => {
+                        (e.target as HTMLElement).style.display = 'none';
+                      }}
+                      style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '14px' }}
+                    />
+                  ) : (
+                    <div style={{ textAlign: 'center', padding: '20px', color: '#94a3b8' }}>
+                      <Droplet size={56} color="#d97706" style={{ marginBottom: '8px', opacity: 0.8 }} />
+                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>{p.brand}</div>
+                    </div>
+                  )}
 
                   {/* Stock Status Badge */}
                   <div style={{

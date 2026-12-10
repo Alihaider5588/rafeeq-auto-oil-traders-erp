@@ -32,7 +32,6 @@ import {
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { OnlineOrderModal } from '../../components/public/OnlineOrderModal';
-import { SmartProductImage } from '../../components/SmartProductImage';
 import { stripAllInternalTags } from '../../utils/tagUtils';
 
 interface PublicProduct {
@@ -856,18 +855,32 @@ export const HomePage: React.FC = () => {
                     boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
                   }}
                 >
-                  {/* Product Image Area - Smart Auto-Adjust Fit */}
-                  <div className="product-media-stage">
-                    <SmartProductImage
-                      src={p.imageUrl ? getMediaUrl(p.imageUrl) : null}
-                      alt={`${p.name} - Wholesale Engine Oil Okara`}
-                      brand={p.brand}
-                      onClick={p.imageUrl ? () => setLightboxImage({
-                        src: getMediaUrl(p.imageUrl),
-                        title: p.name,
-                        caption: `${p.brand} • ${p.category} • SKU: ${p.sku}`,
-                      }) : undefined}
-                    />
+                  {/* Product Image Area */}
+                  <div style={{
+                    height: '215px',
+                    backgroundColor: '#f8fafc',
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderBottom: '1px solid #f1f5f9'
+                  }}>
+                    {p.imageUrl ? (
+                      <img
+                        src={getMediaUrl(p.imageUrl)}
+                        alt={`${p.name} - Wholesale Engine Oil Okara`}
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                        }}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '14px' }}
+                      />
+                    ) : (
+                      <div style={{ textAlign: 'center', padding: '20px', color: '#94a3b8' }}>
+                        <Droplet size={58} color="#d97706" style={{ marginBottom: '8px', opacity: 0.85 }} />
+                        <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#475569' }}>{p.brand}</div>
+                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Certified Lubricant</div>
+                      </div>
+                    )}
 
                     {/* Stock Status Badge */}
                     <div style={{
