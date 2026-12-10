@@ -8,6 +8,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { exportStockAlertsPDF } from '../utils/stockAlertPdf';
 import { exportProductsPDF } from '../utils/pdfExportUtils';
+import { autoFitProductImage, ImageFitMode } from '../utils/imageAutoFit';
 
 export const ProductsPage: React.FC = () => {
   const { user } = useAuth();
@@ -31,6 +32,7 @@ export const ProductsPage: React.FC = () => {
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showUnitModal, setShowUnitModal] = useState(false);
   const [newUnitName, setNewUnitName] = useState('');
+  const [imageFitMode, setImageFitMode] = useState<ImageFitMode>('smart');
   const [newUnitSymbol, setNewUnitSymbol] = useState('');
   const [searchCategoryModal, setSearchCategoryModal] = useState('');
   const [searchUnitModal, setSearchUnitModal] = useState('');
@@ -471,53 +473,15 @@ export const ProductsPage: React.FC = () => {
     setShowAddEditModal(true);
   };
 
-  const compressImageInBrowser = (file: File): Promise<Blob> => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = (event) => {
-        const img = new Image();
-        img.src = event.target?.result as string;
-        img.onload = () => {
-          const maxDim = 320;
-          let width = img.width;
-          let height = img.height;
-          if (width > height && width > maxDim) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else if (height > maxDim) {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx?.drawImage(img, 0, 0, width, height);
-          canvas.toBlob(
-            (blob) => {
-              if (blob) resolve(blob);
-              else resolve(file);
-            },
-            'image/webp',
-            0.75
-          );
-        };
-        img.onerror = () => resolve(file);
-      };
-      reader.onerror = () => resolve(file);
-    });
-  };
-
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     try {
       setImageUploading(true);
-      const compressedBlob = await compressImageInBrowser(file);
+      const optimizedBlob = await autoFitProductImage(file, imageFitMode);
       const data = new FormData();
-      data.append('image', compressedBlob, file.name.replace(/\.[^.]+$/, '.webp'));
+      data.append('image', optimizedBlob, file.name.replace(/\.[^.]+$/, '.webp'));
 
       const res = await api.post('/products/upload-image', data, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -2214,9 +2178,37 @@ export const ProductsPage: React.FC = () => {
 
               {/* Image Upload */}
               <div style={{ marginBottom: '14px', backgroundColor: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Upload size={16} /> Product Image (Local / Object Persistent Storage)
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: 0 }}>
+                    <Upload size={16} /> Product Image (Auto-Adjusted 4:3 Studio)
+                  </label>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                    {([
+                      { id: 'smart', label: 'Smart Auto-Fit' },
+                      { id: 'cover', label: 'Full Fill Crop' },
+                      { id: 'contain', label: 'Keep Full Photo' },
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setImageFitMode(opt.id)}
+                        style={{
+                          padding: '3px 8px',
+                          borderRadius: '6px',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          border: '1px solid',
+                          borderColor: imageFitMode === opt.id ? '#d97706' : '#cbd5e1',
+                          backgroundColor: imageFitMode === opt.id ? '#fef3c7' : '#ffffff',
+                          color: imageFitMode === opt.id ? '#b45309' : '#64748b',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <input
                     type="file"
@@ -2224,12 +2216,12 @@ export const ProductsPage: React.FC = () => {
                     onChange={handleImageFileChange}
                     style={{ fontSize: '0.85rem' }}
                   />
-                  {imageUploading && <span style={{ fontSize: '0.8rem', color: '#d97706' }}>Uploading...</span>}
+                  {imageUploading && <span style={{ fontSize: '0.8rem', color: '#d97706', fontWeight: 700 }}>Auto-fitting & Uploading...</span>}
                   {formData.imageUrl && (
                     <img 
                       src={getMediaUrl(formData.imageUrl)} 
                       alt="Preview" 
-                      style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #cbd5e1' }} 
+                      style={{ width: '64px', height: '48px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: '#fff' }} 
                     />
                   )}
                 </div>

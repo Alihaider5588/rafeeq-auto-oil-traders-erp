@@ -1239,12 +1239,12 @@ details.animated-faq[open] .faq-chevron {
   transform: scale(1.03);
 }
 
-/* Studio Product Image Stage (fills width/height seamlessly without cropping tall/wide images) */
+/* Studio Product Image Stage (adaptive edge-to-edge or clean white contain fit) */
 .product-media-stage {
   position: relative;
   width: 100%;
   height: 230px;
-  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+  background-color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1252,24 +1252,9 @@ details.animated-faq[open] .faq-chevron {
   border-bottom: 1px solid #f1f5f9;
 }
 
-.product-media-bg {
-  position: absolute;
-  inset: -12px;
-  width: calc(100% + 24px);
-  height: calc(100% + 24px);
-  object-fit: cover;
-  filter: blur(18px) saturate(1.15);
-  opacity: 0.34;
-  transform: scale(1.08);
-  pointer-events: none;
-}
-
 .product-media-fg {
-  position: relative;
-  z-index: 1;
   width: 100%;
   height: 100%;
-  object-fit: contain;
   display: block;
   transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }

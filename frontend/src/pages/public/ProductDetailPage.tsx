@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api, getMediaUrl } from '../../services/api';
 import { OnlineOrderModal } from '../../components/public/OnlineOrderModal';
+import { SmartProductImage } from '../../components/SmartProductImage';
 import { stripAllInternalTags } from '../../utils/tagUtils';
 import {
   Droplet,
@@ -120,30 +121,13 @@ export const ProductDetailPage: React.FC = () => {
             border: '1px solid #e2e8f0',
             borderRadius: '14px',
           }}>
-            {product.imageUrl ? (
-              <>
-                <img
-                  src={getMediaUrl(product.imageUrl)}
-                  alt=""
-                  aria-hidden="true"
-                  className="product-media-bg"
-                />
-                <img
-                  src={getMediaUrl(product.imageUrl)}
-                  alt={product.name}
-                  onError={(e) => {
-                    (e.target as HTMLElement).style.display = 'none';
-                  }}
-                  className="product-media-fg"
-                />
-              </>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8' }}>
-                <Droplet size={84} color="#d97706" style={{ marginBottom: '14px', opacity: 0.85 }} />
-                <div style={{ fontSize: '1rem', fontWeight: 800, color: '#475569' }}>{product.brand}</div>
-                <div style={{ fontSize: '0.85rem', color: '#94a3b8', marginTop: '4px' }}>Official Certified Lubricant</div>
-              </div>
-            )}
+            <SmartProductImage
+              src={product.imageUrl ? getMediaUrl(product.imageUrl) : null}
+              alt={product.name}
+              brand={product.brand}
+              subtitle="Official Certified Lubricant"
+              iconSize={84}
+            />
 
             <div style={{
               position: 'absolute',
