@@ -178,7 +178,7 @@ export const OnlineOrderModal: React.FC<OrderModalProps> = ({ product, onClose }
               Order Placed in Queue!
             </h3>
             <p style={{ fontSize: '0.9rem', color: '#64748b', margin: '0 0 20px 0', lineHeight: 1.5 }}>
-              آپ کا آرڈر موصول ہو چکا ہے اور تصدیق کی قطار (Queue) میں شامل کر دیا گیا ہے۔ ایڈمن جلد از جلد آپ سے رابطہ کر کے آرڈر کی ترسیل کنفرم کرے گا۔
+              Your order has been queued for processing. Our dispatch desk will call you shortly to confirm delivery and wholesale pricing.
             </p>
 
             <div style={{

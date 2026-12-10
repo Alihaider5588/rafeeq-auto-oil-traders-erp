@@ -26,7 +26,9 @@ import {
   Check,
   Zap,
   HelpCircle,
-  FileText
+  FileText,
+  Maximize2,
+  X
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { OnlineOrderModal } from '../../components/public/OnlineOrderModal';
@@ -67,6 +69,8 @@ export const HomePage: React.FC = () => {
 
   // Interactive Vehicle Lube Finder Tab State
   const [activeVehicleTab, setActiveVehicleTab] = useState<'small_car' | 'sedan' | 'diesel' | 'tractor' | 'bike'>('small_car');
+  const [activeHeroVisual, setActiveHeroVisual] = useState<'warehouse' | 'fleet' | 'pouring'>('warehouse');
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; title: string; caption: string } | null>(null);
 
   const [company, setCompany] = useState<any>({
     phone: '0306-9258573 / 0327-7497457',
@@ -133,52 +137,52 @@ export const HomePage: React.FC = () => {
   // Vehicle Finder Data Specs
   const vehicleGuides = {
     small_car: {
-      title: 'چھوٹی جاپانی و لوکل پیٹرول کاریں (660cc - 1000cc)',
-      vehicles: 'Suzuki Alto, WagonR, Cultus, Mira, Move, Vitz, Picanto',
-      recommendedGrade: '0W-20 یا 5W-30 Full Synthetic',
+      title: 'Compact & Japanese Kei Petrol Cars (660cc - 1000cc)',
+      vehicles: 'Suzuki Alto, WagonR, Cultus, Daihatsu Mira, Move, Toyota Vitz, Kia Picanto',
+      recommendedGrade: '0W-20 or 5W-30 Full Synthetic',
       apiRating: 'API SP / SN Plus / ILSAC GF-6',
-      drainInterval: '5,000 تا 7,000 کلومیٹر',
-      desc: 'چھوٹے جدید انجنوں میں ایندھن کی بچت اور کولڈ اسٹارٹ پروٹیکشن کے لیے پتلا اور تیز بہاؤ والا مکمل سنتھیٹک آئل لازمی ہے۔ زیادہ گاڑھا آئل ڈالنے سے پٹرول ایوریج گر جاتی ہے اور کیٹلیٹک کنورٹر چوک ہوتا ہے۔',
-      topPicks: ['Total Quartz 9000 0W-20 / 5W-30', 'Shell Helix Ultra 5W-30', 'ZIC X7 / X9 5W-30', 'Guard Oil Filter'],
+      drainInterval: '5,000 - 7,000 km',
+      desc: 'Modern small-displacement engines rely on low-viscosity full synthetic oil for instant cold-start lubrication, fuel economy, and catalytic converter protection. Overly thick grades drop mileage noticeably.',
+      topPicks: ['Total Quartz 9000 0W-20 / 5W-30', 'Shell Helix Ultra 5W-30', 'ZIC X7 / X9 5W-30', 'Guard Genuine Oil Filter'],
       searchTag: '5W-30',
     },
     sedan: {
-      title: 'سیڈان، فیملی کاریں و کراس اوور (1300cc - 1800cc)',
-      vehicles: 'Toyota Corolla, Yaris, Honda Civic, City, Changan Alsvin, Swift',
-      recommendedGrade: '5W-30 یا 10W-40 Synthetic Blend',
+      title: 'Sedans, Family Cars & Crossovers (1300cc - 1800cc)',
+      vehicles: 'Toyota Corolla, Yaris, Honda Civic, City, Changan Alsvin, Suzuki Swift',
+      recommendedGrade: '5W-30 or 10W-40 Synthetic Blend',
       apiRating: 'API SP / SN / ACEA A3/B4',
-      drainInterval: '4,000 تا 6,000 کلومیٹر',
-      desc: 'ہائی اسپیڈ موٹروے ڈرائیونگ اور پنجاب کی گرمیوں میں انجن کے درجہ حرارت کو کنٹرول میں رکھنے کے لیے ہائی تھرمل اسٹیبلٹی والا آئل درکار ہوتا ہے۔',
+      drainInterval: '4,000 - 6,000 km',
+      desc: 'High-speed highway travel and summer heat across Punjab demand high thermal stability oil that resists oxidation, sludge buildup, and viscosity breakdown under load.',
       topPicks: ['Total Quartz 7000 10W-40', 'Shell Helix HX7 10W-40', 'Castrol GTX Magnatec', 'ZIC X7 10W-40'],
       searchTag: '10W-40',
     },
     diesel: {
-      title: 'کمرشل ڈیزل گاڑیاں، پک اپ و وینز (Turbo Diesel)',
-      vehicles: 'Toyota Hilux, Revo, Isuzu D-Max, Shehzore, Hiace, Master, Bedford',
-      recommendedGrade: '15W-40 یا 20W-50 Heavy Duty Diesel',
+      title: 'Commercial Diesel Pickups, 4x4s & Vans (Turbo Diesel)',
+      vehicles: 'Toyota Hilux, Revo, Isuzu D-Max, Hyundai Shehzore, Hiace, Master, Bedford',
+      recommendedGrade: '15W-40 or 20W-50 Heavy-Duty Diesel',
       apiRating: 'API CI-4 / CK-4 / CH-4',
-      drainInterval: '3,000 تا 5,000 کلومیٹر',
-      desc: 'ڈیزل ٹربو انجنز میں کاربن سُوٹ (Soot) بنتا ہے۔ ہماری پیش کردہ رینج سُوٹ کو انجن والوز اور پسٹن کے ساتھ چپکنے نہیں دیتی اور کیمشافٹ کو گھسنے سے بچاتی ہے۔',
+      drainInterval: '3,000 - 5,000 km',
+      desc: 'Turbo diesel engines generate heavy soot loads. Our factory-sealed heavy-duty formulations keep soot suspended, prevent valve-train wear, and protect turbocharger bearings.',
       topPicks: ['Total Rubia TIR 7400 15W-40', 'Shell Rimula R4 X 15W-40', 'Caltex Delo 400 15W-40', 'Mobil Delvac Super'],
       searchTag: '15W-40',
     },
     tractor: {
-      title: 'ٹریکٹرز، تھریشر و زرعی مشینری (Agriculture Punjab)',
-      vehicles: 'Millat / Massey Ferguson (MF 240, 375, 385), Fiat / Al-Ghazi, New Holland, Harvesters',
-      recommendedGrade: '20W-50 Turbo Diesel + AW-68 Hydraulic Oil + Gear 90/140',
+      title: 'Agricultural Tractors, Harvesters & Heavy Machinery',
+      vehicles: 'Millat / Massey Ferguson (MF 240, 375, 385), Fiat / Al-Ghazi, New Holland',
+      recommendedGrade: '20W-50 Diesel + AW-68 Hydraulic + SAE 90/140 Gear',
       apiRating: 'API CF-4 / CD & ISO VG 68',
-      drainInterval: '150 تا 250 ورکنگ گھنٹے',
-      desc: 'زمینوں کی سخت گرمی اور گرد و غبار میں ٹریکٹر انجن کو مسلسل لوڈ پر چلانے کے لیے خصوصی اینٹی ویئر زنک ایڈیٹوز والا آئل اور معیاری فلٹرز درکار ہوتے ہیں۔',
+      drainInterval: '150 - 250 Operating Hours',
+      desc: 'Dusty field conditions and continuous high-torque operation demand zinc-fortified anti-wear additives and genuine dual fuel/oil filtration for maximum tractor uptime.',
       topPicks: ['Shell Rimula R3 20W-50', 'Total Rubia 20W-50', 'Guard Tractor Oil & Fuel Filters', 'Hydraulic Oil AW-68'],
       searchTag: '20W-50',
     },
     bike: {
-      title: 'موٹر سائیکلز (70cc, 125cc, 150cc) اور 3-وہیلر لوڈر رکشہ',
-      vehicles: 'Honda CD70, CG125, Pridor, Yamaha YBR, Suzuki GS150, لوڈر رکشہ',
-      recommendedGrade: '4T 20W-50 یا 10W-40 4-Stroke Motorcycle Oil',
+      title: 'Motorcycles (70cc - 150cc) & Loader Rickshaws',
+      vehicles: 'Honda CD70, CG125, Pridor, Yamaha YBR, Suzuki GS150, 3-Wheeler Loaders',
+      recommendedGrade: '4T 20W-50 or 10W-40 4-Stroke Oil',
       apiRating: 'JASO MA2 / API SL / SN',
-      drainInterval: '1,000 تا 1,500 کلومیٹر',
-      desc: 'موٹر سائیکل میں وہی آئل کلچ پلیٹس، گیئر باکس اور انجن تینوں کو لبریکیٹ کرتا ہے۔ اس لیے کار کا آئل موٹر سائیکل میں کبھی نہ ڈالیں ورنہ کلچ سلپ ہو جائے گا۔ ہمیشہ JASO MA2 مصدقہ 4T آئل استعمال کریں۔',
+      drainInterval: '1,000 - 1,500 km',
+      desc: 'Motorcycles lubricate the engine, wet clutch plates, and gearbox with one sump. Always use JASO MA2 certified 4T motorcycle oil to prevent clutch slippage and overheating.',
       topPicks: ['Total Hi-Perf 4T 20W-50', 'Shell Advance 4T AX5 / Ultra', 'Castrol Activ 4T', 'ZIC M7 4T'],
       searchTag: '4T',
     },
@@ -186,35 +190,56 @@ export const HomePage: React.FC = () => {
 
   const activeGuide = vehicleGuides[activeVehicleTab];
 
+  const heroGallery = {
+    warehouse: {
+      src: '/hero-warehouse.jpg',
+      badge: 'Central Wholesale Warehouse',
+      title: 'Okara Central Distribution Warehouse',
+      caption: 'Climate-organized pallet racking with 100% factory-sealed cartons & original bulk drums.',
+    },
+    fleet: {
+      src: '/hero-fleet.jpg',
+      badge: 'Direct Delivery Fleet',
+      title: 'Daily Van & Truck Dispatch Fleet',
+      caption: 'Dedicated route vehicles serving Okara, Sahiwal, Kasur, Dipalpur & Renala Khurd.',
+    },
+    pouring: {
+      src: '/hero-pouring.jpg',
+      badge: 'Engine Protection',
+      title: 'Pure Synthetic & Mineral Formulations',
+      caption: 'Zero adulteration guarantee — factory barcode & neck-seal verified on every pack.',
+    },
+  };
+  const currentHeroMedia = heroGallery[activeHeroVisual];
+
   return (
     <div style={{ backgroundColor: '#090d16', color: '#f8fafc' }}>
       
       {/* =========================================================================
-          HERO SECTION: Authentic, High-Conversion Petroleum Wholesale Styling
+          HERO SECTION: International Corporate Petroleum Wholesale Styling
           ========================================================================= */}
       <section className="hero-section" style={{
-        background: 'linear-gradient(135deg, rgba(9, 13, 22, 0.96) 0%, rgba(15, 23, 42, 0.94) 100%), url("/hero-warehouse.jpg") center/cover no-repeat',
-        backgroundBlendMode: 'multiply',
+        background: 'radial-gradient(circle at 18% 20%, rgba(245, 158, 11, 0.14) 0%, rgba(15, 23, 42, 0.98) 45%, #070b14 100%)',
         color: '#ffffff',
-        padding: '75px 20px 65px 20px',
+        padding: '64px 20px 60px 20px',
         position: 'relative',
         overflow: 'hidden',
         borderBottom: '1px solid rgba(245, 158, 11, 0.25)',
       }}>
-        {/* Subtle radial ambient glow */}
+        {/* Subtle ambient geometric glow */}
         <div style={{
           position: 'absolute',
           top: '-15%',
           right: '-5%',
-          width: '550px',
-          height: '550px',
-          background: 'radial-gradient(circle, rgba(245, 158, 11, 0.18) 0%, rgba(0,0,0,0) 70%)',
+          width: '540px',
+          height: '540px',
+          background: 'radial-gradient(circle, rgba(245, 158, 11, 0.16) 0%, rgba(0,0,0,0) 70%)',
           borderRadius: '50%',
           pointerEvents: 'none'
         }} />
 
-        <div className="hero-grid" style={{ maxWidth: '1280px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '48px', alignItems: 'center' }}>
-          <div>
+        <div className="hero-grid" style={{ maxWidth: '1280px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '42px', alignItems: 'center' }}>
+          <div className="hero-animate-left">
             {/* Live Status Badge with Pulse Radar */}
             <div className="hero-badge shimmer-badge" style={{
               display: 'inline-flex',
@@ -222,29 +247,29 @@ export const HomePage: React.FC = () => {
               gap: '10px',
               border: '1px solid rgba(245, 158, 11, 0.45)',
               color: '#f59e0b',
-              padding: '7px 18px',
+              padding: '7px 16px',
               borderRadius: '30px',
-              fontSize: '0.82rem',
+              fontSize: '0.8rem',
               fontWeight: 800,
-              marginBottom: '20px',
-              letterSpacing: '0.02em',
+              marginBottom: '18px',
+              letterSpacing: '0.03em',
               boxShadow: '0 4px 16px rgba(245, 158, 11, 0.15)',
             }}>
-              <span className="radar-live-badge" style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
-              <span>مستند ہول سیل ڈپو • 54-سٹاپ، دیپالپور روڈ، اوکاڑہ</span>
+              <span className="radar-live-badge" style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block', flexShrink: 0 }} />
+              <span>Authorized Wholesale Depot • 54-Stop, Dipalpur Road, Okara</span>
             </div>
 
-            <h1 className="hero-title" style={{ fontSize: '2.8rem', fontWeight: 900, lineHeight: 1.18, margin: '0 0 16px 0', letterSpacing: '-0.02em' }}>
-              اصل برانڈڈ انجن آئل اور لیوبریکنٹس{' '}
-              <span className="gold-gradient-text">ہول سیل ریٹس اور وین ڈلیوری</span> کے ساتھ
+            <h1 className="hero-title" style={{ fontSize: '2.75rem', fontWeight: 900, lineHeight: 1.12, margin: '0 0 16px 0', letterSpacing: '-0.025em' }}>
+              Genuine Branded Engine Oils{' '}
+              <span className="gold-gradient-text">at Wholesale Carton Rates</span>
             </h1>
 
-            <div style={{ fontSize: '1rem', color: '#94a3b8', fontWeight: 600, marginBottom: '14px', letterSpacing: '0.01em' }}>
-              Official Wholesale Lubricants Depot — Serving Okara, Kasur, Sahiwal, Dipalpur & Punjab Workshops
+            <div style={{ fontSize: '0.96rem', color: '#f59e0b', fontWeight: 700, marginBottom: '12px', letterSpacing: '0.01em' }}>
+              Serving Workshops, Service Stations & Dealers Across Okara, Sahiwal, Kasur & Dipalpur
             </div>
 
-            <p className="hero-desc" style={{ fontSize: '1rem', color: '#cbd5e1', lineHeight: 1.75, margin: '0 0 28px 0', maxWidth: '620px' }}>
-              دو نمبر اور ناقص آئل سے گاڑی کے انجن کو محفوظ رکھیں۔ <strong>رفیق آٹو اینڈ آئل ٹریڈرز</strong> (پروپرائیٹرز: <strong>حاجی محمد رفیق و محمد شفیق</strong>) اوکاڑہ، ساہیوال، قصور اور دیپالپور کے ورکشاپس، رکشہ ڈیلرز، کار الیکٹریشنز اور ٹریکٹر مکینکوں کو 100 فیصد اصل، مہر بند کمپنی برانڈز ہول سیل کاٹن ریٹس پر فراہم کرتا ہے۔
+            <p className="hero-desc" style={{ fontSize: '0.98rem', color: '#cbd5e1', lineHeight: 1.72, margin: '0 0 26px 0', maxWidth: '610px' }}>
+              Protect high-performance engines from counterfeit lubricants. <strong>Rafiq Auto &amp; Oil Traders</strong> (Proprietors: <strong>{company.proprietorNames}</strong>) supplies 100% factory-sealed global brands, genuine Guard filters, and daily delivery van dispatch directly to workshops and retailers.
             </p>
 
             {/* Quick Hero Search Bar */}
@@ -253,15 +278,15 @@ export const HomePage: React.FC = () => {
                 <Search size={18} color="#94a3b8" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
                 <input
                   type="text"
-                  placeholder="آئل تلاش کریں (مثلاً Total 5W-30, Rimula, ZIC, Guard)..."
+                  placeholder="Search oil grade or brand (e.g. Total 5W-30, Rimula, ZIC, Guard)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   style={{
                     width: '100%',
                     padding: '13px 14px 13px 44px',
                     borderRadius: '10px',
-                    border: '1px solid rgba(245, 158, 11, 0.3)',
-                    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                    backgroundColor: 'rgba(15, 23, 42, 0.9)',
                     backdropFilter: 'blur(10px)',
                     color: '#ffffff',
                     fontSize: '0.92rem',
@@ -284,12 +309,13 @@ export const HomePage: React.FC = () => {
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
+                  justifyContent: 'center',
                   gap: '6px',
                   boxShadow: '0 4px 16px rgba(217, 119, 6, 0.45)',
-                  transition: 'background-color 0.2s',
+                  transition: 'all 0.2s ease',
                 }}
               >
-                تلاش کریں
+                <Search size={16} /> Search
               </button>
             </form>
 
@@ -298,7 +324,7 @@ export const HomePage: React.FC = () => {
               <Link
                 to="/website/products"
                 style={{
-                  backgroundColor: '#f59e0b',
+                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
                   color: '#0f172a',
                   padding: '13px 26px',
                   borderRadius: '10px',
@@ -308,10 +334,10 @@ export const HomePage: React.FC = () => {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '8px',
-                  boxShadow: '0 6px 18px rgba(245, 158, 11, 0.35)',
+                  boxShadow: '0 6px 20px rgba(245, 158, 11, 0.35)',
                 }}
               >
-                مکمل پروڈکٹ کیٹلاگ دیکھیں <ArrowRight size={16} />
+                Browse Product Catalog <ArrowRight size={16} />
               </Link>
               <a
                 href={`https://wa.me/92${(company.whatsapp || '03069258573').replace(/[^0-9]/g, '').replace(/^0/, '')}?text=Salam%20Rafiq%20Auto.%20I%20want%20wholesale%20rates%20for%20engine%20oil.`}
@@ -320,7 +346,7 @@ export const HomePage: React.FC = () => {
                 style={{
                   backgroundColor: 'rgba(255, 255, 255, 0.08)',
                   color: '#ffffff',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
                   backdropFilter: 'blur(10px)',
                   padding: '13px 22px',
                   borderRadius: '10px',
@@ -332,124 +358,175 @@ export const HomePage: React.FC = () => {
                   gap: '8px',
                 }}
               >
-                <Phone size={15} color="#22c55e" /> کاٹن ہول سیل ریٹ معلوم کریں
+                <Phone size={15} color="#22c55e" /> Request Wholesale Carton Rates
               </a>
             </div>
 
-            {/* 4 Trade Pillars (Micro trust points) */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.78rem', color: '#cbd5e1' }}>
+            {/* 4 Trade Pillars */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.79rem', color: '#cbd5e1', fontWeight: 600 }}>
                 <CheckCircle2 size={15} color="#22c55e" style={{ flexShrink: 0 }} />
-                <span>100% اصل کمپنی مہر</span>
+                <span>100% Factory Sealed</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.78rem', color: '#cbd5e1' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.79rem', color: '#cbd5e1', fontWeight: 600 }}>
                 <CheckCircle2 size={15} color="#22c55e" style={{ flexShrink: 0 }} />
-                <span>روزانہ سپلائی وین سروس</span>
+                <span>Daily Van Dispatch</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.78rem', color: '#cbd5e1' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.79rem', color: '#cbd5e1', fontWeight: 600 }}>
                 <CheckCircle2 size={15} color="#22c55e" style={{ flexShrink: 0 }} />
-                <span>کاٹن پر ہول سیل رعایت</span>
+                <span>Carton Bulk Margins</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.78rem', color: '#cbd5e1' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.79rem', color: '#cbd5e1', fontWeight: 600 }}>
                 <CheckCircle2 size={15} color="#22c55e" style={{ flexShrink: 0 }} />
-                <span>کمپیوٹرائزڈ پکا کھاتہ</span>
+                <span>Digital Invoice & Ledger</span>
               </div>
             </div>
           </div>
 
-          {/* Right Visual Card with Verified Depot Credentials */}
-          <div className="premium-hover-card-dark" style={{
+          {/* Right Visual Showcase Card - FULL 16:9 UN-CROPPED DISPLAY + Click-to-Expand */}
+          <div className="hero-animate-right hero-glass-showcase" style={{
             position: 'relative',
             borderRadius: '20px',
             overflow: 'hidden',
-            border: '1px solid rgba(245, 158, 11, 0.35)',
-            boxShadow: '0 20px 45px rgba(0,0,0,0.6)',
-            backgroundColor: 'rgba(15, 23, 42, 0.92)',
+            border: '1px solid rgba(245, 158, 11, 0.4)',
+            backgroundColor: 'rgba(13, 19, 34, 0.96)',
           }}>
-            <img
-              src="/hero-pouring.jpg"
-              alt="Authentic Engine Oil Pouring & Seal Integrity"
-              style={{
-                width: '100%',
-                height: '240px',
-                objectFit: 'cover',
-                display: 'block',
-              }}
-            />
+            {/* Switchable Depot Visuals Tabs */}
             <div style={{
-              position: 'absolute',
-              top: '16px',
-              right: '16px',
-              backgroundColor: 'rgba(15, 23, 42, 0.9)',
-              backdropFilter: 'blur(8px)',
-              border: '1px solid rgba(245, 158, 11, 0.5)',
-              borderRadius: '20px',
-              padding: '4px 14px',
-              fontSize: '0.76rem',
-              fontWeight: 800,
-              color: '#f59e0b',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '10px 14px',
+              backgroundColor: '#070b14',
+              borderBottom: '1px solid rgba(255,255,255,0.08)',
+              gap: '8px',
+              flexWrap: 'wrap'
             }}>
-              ★ مستند و مصدقہ اسٹاک
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {([
+                  { id: 'warehouse', label: 'Warehouse' },
+                  { id: 'fleet', label: 'Delivery Fleet' },
+                  { id: 'pouring', label: 'Oil Quality' },
+                ] as const).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveHeroVisual(tab.id)}
+                    style={{
+                      padding: '5px 11px',
+                      borderRadius: '9999px',
+                      border: '1px solid',
+                      borderColor: activeHeroVisual === tab.id ? '#f59e0b' : 'rgba(255,255,255,0.14)',
+                      backgroundColor: activeHeroVisual === tab.id ? 'rgba(245, 158, 11, 0.18)' : 'transparent',
+                      color: activeHeroVisual === tab.id ? '#fbbf24' : '#94a3b8',
+                      fontSize: '0.74rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxImage({
+                  src: currentHeroMedia.src,
+                  title: currentHeroMedia.title,
+                  caption: currentHeroMedia.caption,
+                })}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  backgroundColor: 'rgba(255,255,255,0.08)',
+                  color: '#f8fafc',
+                  border: '1px solid rgba(255,255,255,0.15)',
+                  borderRadius: '8px',
+                  padding: '4px 10px',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+                title="View Fullscreen Image"
+              >
+                <Maximize2 size={13} /> Full View
+              </button>
             </div>
 
-            <div style={{ padding: '24px' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 900, margin: '0 0 16px 0', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Award color="#f59e0b" size={22} /> رفیق آٹو اینڈ آئل ٹریڈرز — ڈیلرشپ کی ضمانت
+            {/* Uncropped 16:9 Full Display Container */}
+            <div
+              className="full-media-frame"
+              style={{ cursor: 'pointer' }}
+              onClick={() => setLightboxImage({
+                src: currentHeroMedia.src,
+                title: currentHeroMedia.title,
+                caption: currentHeroMedia.caption,
+              })}
+              title="Click to inspect full resolution image"
+            >
+              <img
+                src={currentHeroMedia.src}
+                alt={currentHeroMedia.title}
+              />
+              <div style={{
+                position: 'absolute',
+                top: '12px',
+                right: '12px',
+                backgroundColor: 'rgba(9, 13, 22, 0.88)',
+                backdropFilter: 'blur(8px)',
+                border: '1px solid rgba(245, 158, 11, 0.5)',
+                borderRadius: '20px',
+                padding: '4px 12px',
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                color: '#fbbf24',
+              }}>
+                ★ {currentHeroMedia.badge}
+              </div>
+            </div>
+
+            <div style={{ padding: '20px 22px' }}>
+              <h3 style={{ fontSize: '1.12rem', fontWeight: 900, margin: '0 0 6px 0', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Award color="#f59e0b" size={20} /> {currentHeroMedia.title}
               </h3>
+              <p style={{ fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.55, margin: '0 0 16px 0' }}>
+                {currentHeroMedia.caption}
+              </p>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                  <div style={{ backgroundColor: 'rgba(217,119,6,0.2)', padding: '8px', borderRadius: '8px', color: '#f59e0b', flexShrink: 0 }}>
-                    <ShieldCheck size={20} />
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 800, color: '#f8fafc', fontSize: '0.9rem' }}>دو نمبر آئل کی مکمل ممانعت</div>
-                    <div style={{ fontSize: '0.8rem', color: '#94a3b8', lineHeight: 1.5 }}>کمپنی بارکوڈ اور سالم سیل بند پیکنگ۔ رفیق آٹو صرف منظور شدہ آفیشل چینل سے اسٹاک لیتا ہے۔</div>
-                  </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
+                <div style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px', padding: '10px 12px' }}>
+                  <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Zero Counterfeits</div>
+                  <div style={{ fontSize: '0.84rem', color: '#f8fafc', fontWeight: 800, marginTop: '2px' }}>Authorized Company Stock</div>
                 </div>
-
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                  <div style={{ backgroundColor: 'rgba(56,189,248,0.15)', padding: '8px', borderRadius: '8px', color: '#38bdf8', flexShrink: 0 }}>
-                    <Truck size={20} />
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 800, color: '#f8fafc', fontSize: '0.9rem' }}>اوکاڑہ، ساہیوال، قصور ڈلیوری وین</div>
-                    <div style={{ fontSize: '0.8rem', color: '#94a3b8', lineHeight: 1.5 }}>ہر ہفتے مقررہ روٹ پر آپ کی دکان یا ورکشاپ پر مال پہنچانے کی سہولت۔</div>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                  <div style={{ backgroundColor: 'rgba(34,197,94,0.15)', padding: '8px', borderRadius: '8px', color: '#22c55e', flexShrink: 0 }}>
-                    <Tag size={20} />
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: 800, color: '#f8fafc', fontSize: '0.9rem' }}>کھلا ڈرم، پیٹی و کاٹن ہول سیل</div>
-                    <div style={{ fontSize: '0.8rem', color: '#94a3b8', lineHeight: 1.5 }}>ورکشاپس اور ریٹیل کاؤنٹرز کے لیے مارجن دوست ڈسکاؤنٹ اسٹرکچر۔</div>
-                  </div>
+                <div style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px', padding: '10px 12px' }}>
+                  <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Bulk Packaging</div>
+                  <div style={{ fontSize: '0.84rem', color: '#f8fafc', fontWeight: 800, marginTop: '2px' }}>Cartons, Packs & Drums</div>
                 </div>
               </div>
 
-              <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ paddingTop: '14px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
                 <div>
-                  <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>ایمرجنسی و فوری رابطہ نمبر</div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#f59e0b' }}>0306-9258573</div>
+                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>Direct Sales & Dispatch Desk</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#f59e0b' }}>{company.whatsapp || '0306-9258573'}</div>
                 </div>
                 <a
-                  href="tel:03069258573"
+                  href={`tel:${(company.whatsapp || '03069258573').replace(/[^0-9]/g, '')}`}
                   style={{
                     backgroundColor: '#d97706',
                     color: '#fff',
-                    padding: '8px 18px',
+                    padding: '9px 18px',
                     borderRadius: '8px',
                     fontWeight: 800,
-                    fontSize: '0.85rem',
+                    fontSize: '0.84rem',
                     textDecoration: 'none',
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px'
                   }}
                 >
-                  <Phone size={14} /> فون ملائیں
+                  <Phone size={14} /> Call Now
                 </a>
               </div>
             </div>
@@ -459,16 +536,16 @@ export const HomePage: React.FC = () => {
 
 
       {/* =========================================================================
-          AUTHENTIC BRAND SHOWCASE STRIP (مستند و منظور شدہ برانڈز)
+          AUTHENTIC BRAND SHOWCASE STRIP
           ========================================================================= */}
       <section style={{ backgroundColor: '#0d131f', padding: '24px 20px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
             <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-              ✓ مستند آئل و فلٹر برانڈز (Official Product Brands):
+              ✓ Official Partner Lubricant & Filter Brands
             </span>
             <span style={{ fontSize: '0.75rem', color: '#f59e0b', fontWeight: 700 }}>
-              کلک کر کے مطلوبہ برانڈ کے پروڈکٹس دیکھیں
+              Click any brand to filter live stock
             </span>
           </div>
 
@@ -498,37 +575,107 @@ export const HomePage: React.FC = () => {
 
 
       {/* =========================================================================
-          INTERACTIVE ENGINE OIL SELECTOR & LUBRICANT GUIDE (انجن آئل سلیکٹر)
-          A high-end practical automotive tool that completely removes "AI template" feel
+          FULL-DISPLAY OKARA DEPOT & FLEET GALLERY
           ========================================================================= */}
-      <section style={{ maxWidth: '1280px', margin: '60px auto 40px auto', padding: '0 20px' }}>
+      <section style={{ backgroundColor: '#090d16', padding: '52px 20px 10px 20px' }}>
+        <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '22px', flexWrap: 'wrap', gap: '12px' }}>
+            <div>
+              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                Verified Infrastructure &amp; Operations
+              </div>
+              <h2 style={{ fontSize: '1.85rem', fontWeight: 900, color: '#ffffff', margin: '4px 0 0 0' }}>
+                Inside Our Okara Depot &amp; Fleet Operations
+              </h2>
+            </div>
+            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+              Tap any photo to open full-resolution view
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '20px' }}>
+            {Object.entries(heroGallery).map(([key, media]) => (
+              <div
+                key={key}
+                onClick={() => setLightboxImage({ src: media.src, title: media.title, caption: media.caption })}
+                className="premium-hover-card-dark"
+                style={{
+                  backgroundColor: '#0f172a',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: '16px',
+                  overflow: 'hidden',
+                  cursor: 'pointer',
+                }}
+              >
+                <div className="full-media-frame">
+                  <img src={media.src} alt={media.title} />
+                  <div style={{
+                    position: 'absolute',
+                    bottom: '10px',
+                    right: '10px',
+                    backgroundColor: 'rgba(9, 13, 22, 0.85)',
+                    color: '#fbbf24',
+                    borderRadius: '8px',
+                    padding: '4px 8px',
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    border: '1px solid rgba(245,158,11,0.35)'
+                  }}>
+                    <Maximize2 size={11} /> Zoom
+                  </div>
+                </div>
+                <div style={{ padding: '16px 18px' }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    {media.badge}
+                  </div>
+                  <div style={{ fontSize: '1rem', fontWeight: 800, color: '#ffffff', marginTop: '3px' }}>
+                    {media.title}
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '4px', lineHeight: 1.5 }}>
+                    {media.caption}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+
+      {/* =========================================================================
+          INTERACTIVE ENGINE OIL SELECTOR & LUBRICANT GUIDE
+          ========================================================================= */}
+      <section style={{ maxWidth: '1280px', margin: '56px auto 40px auto', padding: '0 20px' }}>
         <div style={{
           backgroundColor: '#0f172a',
           borderRadius: '20px',
           border: '1.5px solid rgba(245, 158, 11, 0.3)',
-          padding: '36px 30px',
+          padding: '32px 24px',
           boxShadow: '0 12px 36px rgba(0,0,0,0.4)',
         }}>
           <div style={{ textAlign: 'center', maxWidth: '780px', margin: '0 auto 28px auto' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', padding: '4px 14px', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 800, marginBottom: '10px' }}>
-              <Wrench size={14} /> ٹیکنیکل آئل گائیڈ (Lube Recommendation Tool)
+              <Wrench size={14} /> Technical Lube Recommendation Finder
             </div>
-            <h2 style={{ fontSize: '2.1rem', fontWeight: 900, color: '#ffffff', margin: '0 0 10px 0' }}>
-              اپنی گاڑی یا مشینری کے مطابق <span className="gold-gradient-text">درست آئل</span> چنیں
+            <h2 style={{ fontSize: '2rem', fontWeight: 900, color: '#ffffff', margin: '0 0 10px 0' }}>
+              Match the <span className="gold-gradient-text">Exact Oil Grade</span> for Every Engine
             </h2>
             <p style={{ fontSize: '0.92rem', color: '#94a3b8', lineHeight: 1.6, margin: 0 }}>
-              انجن کے ماڈل، سی سی اور موسم کے مطابق غلط گریڈ کا آئل ڈالنے سے گاڑی کا فیول ایوریج گر جاتا ہے اور انجن جلدی گھستا ہے۔ نیچے اپنی گاڑی کی کیٹیگری منتخب کریں:
+              Choosing the right API viscosity grade prevents premature wear, protects turbos, and maximizes fuel efficiency. Select a vehicle category below:
             </p>
           </div>
 
           {/* Selector Navigation Tabs */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '28px' }}>
             {[
-              { key: 'small_car', label: '🚗 چھوٹی کاریں (660-1000cc)', icon: Car },
-              { key: 'sedan', label: '🚙 سیڈان و فیملی کاریں', icon: Car },
-              { key: 'diesel', label: '🚚 کمرشل ڈیزل و پک اپ', icon: Truck },
-              { key: 'tractor', label: '🚜 ٹریکٹرز و زرعی مشینری', icon: Gauge },
-              { key: 'bike', label: '🏍️ موٹر سائیکل و 3-وہیلر', icon: Gauge },
+              { key: 'small_car', label: 'Small Cars (660-1000cc)', icon: Car },
+              { key: 'sedan', label: 'Sedans & Crossovers', icon: Car },
+              { key: 'diesel', label: 'Commercial Diesel', icon: Truck },
+              { key: 'tractor', label: 'Tractors & Agri', icon: Gauge },
+              { key: 'bike', label: 'Motorcycles & 4T', icon: Gauge },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeVehicleTab === tab.key;
@@ -567,17 +714,17 @@ export const HomePage: React.FC = () => {
             backgroundColor: '#090d16',
             borderRadius: '16px',
             border: '1px solid rgba(255,255,255,0.08)',
-            padding: '28px',
+            padding: '24px',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: '30px',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gap: '28px',
             alignItems: 'center'
           }}>
             <div>
-              <div style={{ color: '#f59e0b', fontSize: '0.82rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '6px' }}>
-                گاڑیوں کی مثالیں: {activeGuide.vehicles}
+              <div style={{ color: '#f59e0b', fontSize: '0.8rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '6px' }}>
+                Popular Models: {activeGuide.vehicles}
               </div>
-              <h3 style={{ fontSize: '1.45rem', fontWeight: 900, color: '#ffffff', margin: '0 0 12px 0' }}>
+              <h3 style={{ fontSize: '1.4rem', fontWeight: 900, color: '#ffffff', margin: '0 0 12px 0' }}>
                 {activeGuide.title}
               </h3>
               <p style={{ fontSize: '0.92rem', color: '#cbd5e1', lineHeight: 1.7, margin: '0 0 20px 0' }}>
@@ -586,12 +733,12 @@ export const HomePage: React.FC = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '22px' }}>
                 <div style={{ backgroundColor: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', padding: '10px 14px', borderRadius: '8px' }}>
-                  <div style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 700 }}>موزوں آئل گریڈ (Grade):</div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>{activeGuide.recommendedGrade}</div>
+                  <div style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 700 }}>Recommended Grade</div>
+                  <div style={{ fontSize: '1.02rem', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>{activeGuide.recommendedGrade}</div>
                 </div>
                 <div style={{ backgroundColor: 'rgba(34, 197, 94, 0.1)', border: '1px solid rgba(34, 197, 94, 0.3)', padding: '10px 14px', borderRadius: '8px' }}>
-                  <div style={{ fontSize: '0.72rem', color: '#22c55e', fontWeight: 700 }}>تبدیل کرنے کا وقت:</div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>{activeGuide.drainInterval}</div>
+                  <div style={{ fontSize: '0.72rem', color: '#22c55e', fontWeight: 700 }}>Change Interval</div>
+                  <div style={{ fontSize: '1.02rem', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>{activeGuide.drainInterval}</div>
                 </div>
               </div>
 
@@ -613,14 +760,14 @@ export const HomePage: React.FC = () => {
                   boxShadow: '0 4px 14px rgba(245, 158, 11, 0.3)'
                 }}
               >
-                اس گریڈ ({activeGuide.searchTag}) کے آئل دیکھیں <ArrowRight size={16} />
+                Explore {activeGuide.searchTag} Oils in Stock <ArrowRight size={16} />
               </button>
             </div>
 
             {/* Top Recommended Picks in Depot */}
             <div style={{ backgroundColor: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '22px' }}>
               <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#f59e0b', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <CheckCircle2 size={16} color="#f59e0b" /> ڈپو پر دستیاب مستند چوائسز (Available Picks):
+                <CheckCircle2 size={16} color="#f59e0b" /> Verified In-Stock Recommendations
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {activeGuide.topPicks.map((pick, pIdx) => (
@@ -630,19 +777,20 @@ export const HomePage: React.FC = () => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      gap: '8px',
                       backgroundColor: 'rgba(255,255,255,0.03)',
                       padding: '10px 14px',
                       borderRadius: '8px',
                       border: '1px solid rgba(255,255,255,0.06)',
                     }}
                   >
-                    <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#f8fafc' }}>{pick}</span>
-                    <span style={{ fontSize: '0.74rem', color: '#22c55e', fontWeight: 800 }}>100% Genuine</span>
+                    <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#f8fafc' }}>{pick}</span>
+                    <span style={{ fontSize: '0.72rem', color: '#22c55e', fontWeight: 800, flexShrink: 0 }}>100% Genuine</span>
                   </div>
                 ))}
               </div>
               <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '14px', textAlign: 'center' }}>
-                * کاٹن کے ہول سیل ریٹس کے لیے ہمارے سیلز نمائندے سے رابطہ کریں۔
+                * Contact our sales desk for exclusive workshop carton wholesale pricing.
               </div>
             </div>
           </div>
@@ -658,10 +806,10 @@ export const HomePage: React.FC = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '36px', flexWrap: 'wrap', gap: '14px' }}>
             <div>
               <div style={{ color: '#d97706', fontWeight: 800, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                مستند آئل و فلٹرز کی رینج
+                Certified Oils &amp; Filters Range
               </div>
-              <h2 style={{ fontSize: '2.1rem', fontWeight: 900, color: '#0f172a', margin: '4px 0 0 0' }}>
-                ڈپو پر دستیاب نمایاں پروڈکٹس (In-Stock Lubricants)
+              <h2 style={{ fontSize: '2.05rem', fontWeight: 900, color: '#0f172a', margin: '4px 0 0 0' }}>
+                Featured Lubricants in Stock
               </h2>
             </div>
             <Link
@@ -679,16 +827,16 @@ export const HomePage: React.FC = () => {
                 gap: '6px'
               }}
             >
-              تمام پروڈکٹس دیکھیں <ArrowRight size={15} />
+              View All Products <ArrowRight size={15} />
             </Link>
           </div>
 
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '50px', color: '#64748b', fontSize: '1.1rem' }}>
-              پروڈکٹس لوڈ ہو رہی ہیں...
+            <div style={{ textAlign: 'center', padding: '50px', color: '#64748b', fontSize: '1.05rem' }}>
+              Loading featured products...
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '26px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(265px, 1fr))', gap: '24px' }}>
               {products.map((p) => (
                 <div
                   key={p.id}
@@ -705,7 +853,7 @@ export const HomePage: React.FC = () => {
                 >
                   {/* Product Image Area */}
                   <div style={{
-                    height: '210px',
+                    height: '215px',
                     backgroundColor: '#f8fafc',
                     position: 'relative',
                     display: 'flex',
@@ -743,7 +891,7 @@ export const HomePage: React.FC = () => {
                       borderRadius: '14px',
                       boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
                     }}>
-                      {p.inStock ? '● اسٹاک دستیاب ہے' : 'اسٹاک ختم'}
+                      {p.inStock ? '● In Stock' : 'Out of Stock'}
                     </div>
 
                     <div style={{
@@ -764,7 +912,7 @@ export const HomePage: React.FC = () => {
                   {/* Product Details Content */}
                   <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column' }}>
                     <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      {p.brand} • کوڈ: {p.sku}
+                      {p.brand} • SKU: {p.sku}
                     </div>
 
                     <h3 style={{ fontSize: '1.08rem', fontWeight: 900, color: '#0f172a', margin: '6px 0 10px 0', lineHeight: 1.35 }}>
@@ -778,13 +926,13 @@ export const HomePage: React.FC = () => {
                     )}
 
                     <div style={{ marginTop: 'auto', paddingTop: '14px', borderTop: '1px solid #f1f5f9' }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '4px' }}>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#15803d' }}>
+                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '4px', gap: '6px', flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: '1.22rem', fontWeight: 900, color: '#15803d' }}>
                           Rs. {Number(p.publicPrice || 0).toLocaleString()}
-                          <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, marginLeft: '4px' }}>/ {p.unitSymbol || p.unit || 'پیس'}</span>
+                          <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, marginLeft: '4px' }}>/ {p.unitSymbol || p.unit || 'Pc'}</span>
                         </div>
-                        <span style={{ fontSize: '0.72rem', color: '#b45309', fontWeight: 800, backgroundColor: '#fef3c7', padding: '2px 6px', borderRadius: '4px' }}>
-                          کاٹن ہول سیل دستیاب
+                        <span style={{ fontSize: '0.7rem', color: '#b45309', fontWeight: 800, backgroundColor: '#fef3c7', padding: '2px 7px', borderRadius: '4px' }}>
+                          Carton Wholesale Available
                         </span>
                       </div>
 
@@ -802,9 +950,9 @@ export const HomePage: React.FC = () => {
                             backgroundColor: '#0f172a',
                             color: '#ffffff',
                             border: 'none',
-                            padding: '9px 12px',
+                            padding: '9px 10px',
                             borderRadius: '8px',
-                            fontSize: '0.82rem',
+                            fontSize: '0.8rem',
                             fontWeight: 800,
                             cursor: 'pointer',
                             display: 'flex',
@@ -815,7 +963,7 @@ export const HomePage: React.FC = () => {
                           }}
                           title="Instant 1-Click Order"
                         >
-                          ⚡ ابھی خریدیں
+                          ⚡ Order Now
                         </button>
                         <button
                           type="button"
@@ -824,9 +972,9 @@ export const HomePage: React.FC = () => {
                             backgroundColor: '#d97706',
                             color: '#ffffff',
                             border: 'none',
-                            padding: '9px 12px',
+                            padding: '9px 10px',
                             borderRadius: '8px',
-                            fontSize: '0.82rem',
+                            fontSize: '0.8rem',
                             fontWeight: 800,
                             cursor: 'pointer',
                             display: 'flex',
@@ -838,7 +986,7 @@ export const HomePage: React.FC = () => {
                           }}
                           title="Add to Cart"
                         >
-                          <ShoppingBag size={14} /> + کارٹ
+                          <ShoppingBag size={14} /> + Cart
                         </button>
                         <Link
                           to={`/website/products/${p.id}`}
@@ -856,7 +1004,7 @@ export const HomePage: React.FC = () => {
                             justifyContent: 'center'
                           }}
                         >
-                          تفصیل
+                          Details
                         </Link>
                       </div>
                     </div>
@@ -877,20 +1025,20 @@ export const HomePage: React.FC = () => {
 
 
       {/* =========================================================================
-          LOGISTICS & DELIVERY VAN SERVICE (اوکاڑہ، ساہیوال، قصور ڈلیوری وین)
+          LOGISTICS & DELIVERY VAN SERVICE (FULL-DISPLAY FLEET IMAGE)
           ========================================================================= */}
-      <section style={{ maxWidth: '1280px', margin: '65px auto', padding: '0 20px' }}>
+      <section style={{ maxWidth: '1280px', margin: '60px auto', padding: '0 20px' }}>
         <div style={{
           background: 'linear-gradient(135deg, #090d16 0%, #1e293b 100%)',
           borderRadius: '24px',
           overflow: 'hidden',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
           alignItems: 'center',
           boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
           border: '1px solid rgba(245, 158, 11, 0.3)',
         }}>
-          <div style={{ padding: '48px 40px' }}>
+          <div style={{ padding: '40px 32px' }}>
             <div style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -904,22 +1052,22 @@ export const HomePage: React.FC = () => {
               fontWeight: 800,
               marginBottom: '16px',
             }}>
-              <Truck size={15} /> روزانہ سپلائی وین نیٹ ورک (Daily Supply Vans)
+              <Truck size={15} /> Daily Regional Supply Vans
             </div>
-            <h2 style={{ fontSize: '2.1rem', fontWeight: 900, color: '#ffffff', margin: '0 0 16px 0', lineHeight: 1.25 }}>
-              اوکاڑہ، ساہیوال، قصور اور دیپالپور میں باقاعدہ وین سروس
+            <h2 style={{ fontSize: '2rem', fontWeight: 900, color: '#ffffff', margin: '0 0 16px 0', lineHeight: 1.25 }}>
+              Scheduled Van Routes Across Okara, Sahiwal, Kasur &amp; Dipalpur
             </h2>
             <p style={{ fontSize: '0.96rem', color: '#94a3b8', lineHeight: 1.75, margin: '0 0 24px 0' }}>
-              ہماری سپلائی وینز روزانہ کی بنیاد پر آٹو ورکشاپس، پیٹرول پمپ سروس اسٹیشنز اور اسپیئر پارٹس کی دکانوں کو مال فراہم کرتی ہیں۔ آپ کو دکان چھوڑ کر مارکیٹ آنے کی ضرورت نہیں۔ فون یا واٹس ایپ پر آرڈر دیں اور کاٹن ریٹ پر مال براہِ راست اپنی دکان پر وصول کریں۔
+              Our logistics fleet delivers daily to auto workshops, service stations, and spare-parts retailers. Order by phone or WhatsApp and receive factory-sealed cartons directly at your doorstep at wholesale rates.
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '28px' }}>
-              <div style={{ backgroundColor: 'rgba(255,255,255,0.04)', padding: '14px 18px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                <div style={{ color: '#f59e0b', fontWeight: 900, fontSize: '1.25rem' }}>ہفتہ وار شیڈول</div>
-                <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: '2px' }}>ہر روٹ کے لیے مقررہ سپلائی دن</div>
+              <div style={{ backgroundColor: 'rgba(255,255,255,0.04)', padding: '14px 16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                <div style={{ color: '#f59e0b', fontWeight: 900, fontSize: '1.15rem' }}>Fixed Weekly Schedule</div>
+                <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: '2px' }}>Dedicated dispatch days per zone</div>
               </div>
-              <div style={{ backgroundColor: 'rgba(255,255,255,0.04)', padding: '14px 18px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                <div style={{ color: '#22c55e', fontWeight: 900, fontSize: '1.25rem' }}>لیکج و ڈیمج فری</div>
-                <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: '2px' }}>محفوظ ترسیل اور فوری واپسی سہولت</div>
+              <div style={{ backgroundColor: 'rgba(255,255,255,0.04)', padding: '14px 16px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                <div style={{ color: '#22c55e', fontWeight: 900, fontSize: '1.15rem' }}>100% Damage-Free</div>
+                <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: '2px' }}>Sealed transit &amp; claim protection</div>
               </div>
             </div>
             <a
@@ -940,19 +1088,17 @@ export const HomePage: React.FC = () => {
                 boxShadow: '0 4px 16px rgba(217, 119, 6, 0.4)',
               }}
             >
-              اپنے علاقے کا روٹ معلوم کریں <ArrowRight size={16} />
+              Check Your Route Schedule <ArrowRight size={16} />
             </a>
           </div>
-          <div style={{ height: '100%', minHeight: '380px' }}>
+          <div
+            className="full-media-frame"
+            style={{ borderRadius: '14px', margin: '16px', cursor: 'pointer', border: '1px solid rgba(255,255,255,0.12)' }}
+            onClick={() => setLightboxImage({ src: '/hero-fleet.jpg', title: heroGallery.fleet.title, caption: heroGallery.fleet.caption })}
+          >
             <img
               src="/hero-fleet.jpg"
               alt="Rafiq Auto & Oil Traders Van Supply Fleet"
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                display: 'block',
-              }}
             />
           </div>
         </div>
@@ -960,15 +1106,15 @@ export const HomePage: React.FC = () => {
 
 
       {/* =========================================================================
-          WORKSHOP & FLEET BENEFIT BANNER (ورکشاپس اور ٹرانسپورٹرز کے لیے سہولیات)
+          WORKSHOP & FLEET BENEFIT BANNER
           ========================================================================= */}
       <section style={{ backgroundColor: '#fef3c7', color: '#78350f', borderTop: '1px solid #fde68a', borderBottom: '1px solid #fde68a', padding: '55px 20px' }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto', textAlign: 'center' }}>
-          <h2 style={{ fontSize: '2.1rem', fontWeight: 900, color: '#78350f', margin: '0 0 14px 0' }}>
-            کیا آپ آٹو ورکشاپ، لبریکینٹ شاپ یا ٹرانسپورٹ فلیٹ کے مالک ہیں؟
+          <h2 style={{ fontSize: '2.05rem', fontWeight: 900, color: '#78350f', margin: '0 0 14px 0' }}>
+            Own an Auto Workshop, Lubricant Shop, or Transport Fleet?
           </h2>
-          <p style={{ fontSize: '1.05rem', color: '#92400e', lineHeight: 1.7, margin: '0 0 26px 0', maxWidth: '820px', marginLeft: 'auto', marginRight: 'auto' }}>
-            رفیق آٹو اینڈ آئل ٹریڈرز اپنے باقاعدہ کاروباری کسٹمرز کو کاٹن ڈسکاؤنٹ ریٹس، ادھار کھاتہ (ڈبل انٹری سسٹم)، ماہانہ ریسیٹس اور براہ راست وین ڈلیوری کی مکمل سہولت فراہم کرتا ہے۔
+          <p style={{ fontSize: '1.02rem', color: '#92400e', lineHeight: 1.7, margin: '0 0 26px 0', maxWidth: '820px', marginLeft: 'auto', marginRight: 'auto' }}>
+            Partner with Rafiq Auto &amp; Oil Traders for priority carton wholesale rates, transparent digital credit ledger accounts, itemized GST/POS receipts, and guaranteed van supply.
           </p>
           <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <a
@@ -989,7 +1135,7 @@ export const HomePage: React.FC = () => {
                 boxShadow: '0 4px 14px rgba(22,163,74,0.3)'
               }}
             >
-              💬 واٹس ایپ پر ہول سیل ریٹ لسٹ مانگیں
+              💬 Request Wholesale Price List on WhatsApp
             </a>
             <Link
               to="/website/contact"
@@ -1006,7 +1152,7 @@ export const HomePage: React.FC = () => {
                 gap: '8px',
               }}
             >
-              ڈپو پر تشریف لائیں / رابطہ کریں
+              Visit Okara Depot / Contact Us
             </Link>
           </div>
         </div>
@@ -1014,70 +1160,70 @@ export const HomePage: React.FC = () => {
 
 
       {/* =========================================================================
-          ANIMATED FREQUENTLY ASKED QUESTIONS (عام پوچھے جانے والے سوالات)
+          ANIMATED FREQUENTLY ASKED QUESTIONS
           ========================================================================= */}
-      <section style={{ backgroundColor: '#090d16', padding: '75px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+      <section style={{ backgroundColor: '#090d16', padding: '70px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={{ maxWidth: '920px', margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: '44px' }}>
             <div style={{ color: '#f59e0b', fontWeight: 800, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              معلومات و رہنمائی (Frequently Asked Questions)
+              Frequently Asked Questions
             </div>
-            <h2 style={{ fontSize: '2.3rem', fontWeight: 900, color: '#ffffff', margin: '6px 0 0 0' }}>
-              اکثر پوچھے جانے والے سوالات
+            <h2 style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', margin: '6px 0 0 0' }}>
+              Wholesale &amp; Product Authenticity Answers
             </h2>
             <p style={{ color: '#94a3b8', fontSize: '0.95rem', margin: '8px auto 0 auto' }}>
-              ورکشاپ مالکان، ڈرائیورز اور ریٹیل گاہکوں کے عام سوالات کے مستند جوابات
+              Quick guidance for workshop owners, fleet managers, and walk-in vehicle owners
             </p>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <details className="animated-faq" style={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '20px 24px', cursor: 'pointer' }}>
-              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.05rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>کیا آپ کے پاس موجود تمام انجن آئل 100 فیصد اصل ہیں؟ (Original Guarantee)</span>
-                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" />
+              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.02rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                <span>Are all engine oils 100% original and factory sealed?</span>
+                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" style={{ flexShrink: 0 }} />
               </summary>
               <div style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.75, margin: '14px 0 0 0', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '14px' }}>
-                جی بالکل 100 فیصد اصل اور تصدیق شدہ ہیں۔ رفیق آٹو اینڈ آئل ٹریڈرز کا سارا اسٹاک براہِ راست کمپنی کے مجاز ڈیلرز اور ریفائنری چینلز سے آتا ہے۔ ہر بوتل پر کمپنی مہر، بارکوڈ اور بیج نمبر موجود ہوتا ہے۔ ہم دو نمبر آئل کی خرید و فروخت پر سخت ترین پالیسی رکھتے ہیں۔
+                Yes, 100% genuine and verifiable. Every lubricant at Rafiq Auto &amp; Oil Traders is sourced directly through authorized national channels with intact factory seals, batch codes, and barcode verification.
               </div>
             </details>
 
             <details className="animated-faq" style={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '20px 24px', cursor: 'pointer' }}>
-              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.05rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>ڈپو کے اوقاتِ کار کیا ہیں؟ کیا جمعہ کے دن بھی کھلا ہوتا ہے؟ (Timings & Friday Open)</span>
-                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" />
+              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.02rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                <span>What are the depot hours? Are you open on Fridays?</span>
+                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" style={{ flexShrink: 0 }} />
               </summary>
               <div style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.75, margin: '14px 0 0 0', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '14px' }}>
-                ہمارا ڈپو <strong>24/7 (ہفتے کے 7 دن چوبیس گھنٹے)</strong> سروس فراہم کرتا ہے۔ جمعہ کے دن بھی کاؤنٹر کھلا رہتا ہے اور ہول سیل ڈسپیچ و واٹس ایپ بکنگ ہر وقت دستیاب رہتی ہے۔
+                Our central Okara depot operates <strong>24/7 (7 days a week)</strong> including Fridays, with round-the-clock counter sales, wholesale carton loading, and WhatsApp order scheduling.
               </div>
             </details>
 
             <details className="animated-faq" style={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '20px 24px', cursor: 'pointer' }}>
-              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.05rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>ڈلیوری وین کن کن شہروں اور علاقوں میں آتی ہے؟ (Delivery Van Routes)</span>
-                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" />
+              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.02rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                <span>Which cities and routes do your delivery vans cover?</span>
+                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" style={{ flexShrink: 0 }} />
               </summary>
               <div style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.75, margin: '14px 0 0 0', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '14px' }}>
-                ہماری سپلائی وین <strong>اوکاڑہ شہر، دیپالپور روڈ، بائی پاس، رینالہ خورد، ساہیوال، چیچہ وطنی، قصور، چونیاں اور پتوکی</strong> کے مضافاتی تجارتی راستوں کو کور کرتی ہے۔ اپنے روٹ کا شیڈول جاننے کے لیے <strong>0306-9258573</strong> پر رابطہ کریں۔
+                Our supply vans operate regularly across <strong>Okara City, Dipalpur Road, Bypass, Renala Khurd, Sahiwal, Chichawatni, Kasur, Chunian, and Pattoki</strong> trade hubs. Call <strong>0306-9258573</strong> for your exact route day.
               </div>
             </details>
 
             <details className="animated-faq" style={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '20px 24px', cursor: 'pointer' }}>
-              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.05rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>کیا ایک بوتل بھی مل جائے گی یا صرف پورا کاٹن ہی لینا ہوگا؟</span>
-                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" />
+              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.02rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                <span>Can retail customers buy single bottles, or do you only sell full cartons?</span>
+                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" style={{ flexShrink: 0 }} />
               </summary>
               <div style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.75, margin: '14px 0 0 0', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '14px' }}>
-                ہم واک اِن کسٹمرز کو اپنی گاڑی کے لیے سنگل بوتل بھی کاؤنٹر ریٹ پر فراہم کرتے ہیں، اور ورکشاپس یا اسپیئر پارٹس ڈیلرز کو کاٹن اور ڈرم ہول سیل خصوصی رعایتی ریٹس پر دیتے ہیں۔
+                We welcome both walk-in motorists needing individual bottles at counter rates and registered workshops or retailers ordering full cartons and bulk drums at tiered wholesale discounts.
               </div>
             </details>
 
             <details className="animated-faq" style={{ backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '14px', padding: '20px 24px', cursor: 'pointer' }}>
-              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.05rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>ورکشاپ کا ادھار کھاتہ (Udhar Ledger) کیسے بنوایا جا سکتا ہے؟</span>
-                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" />
+              <summary style={{ fontWeight: 800, color: '#ffffff', fontSize: '1.02rem', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                <span>How can a workshop register for a Digital Credit Ledger (Khata)?</span>
+                <ChevronDown size={20} color="#f59e0b" className="faq-chevron" style={{ flexShrink: 0 }} />
               </summary>
               <div style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.75, margin: '14px 0 0 0', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '14px' }}>
-                ہمارے ڈپو پر آ کر یا اپنے علاقے کے وین سیلز مین کے ذریعے اپنا نام اور ورکشاپ رجسٹر کروائیں۔ ہمارا کمپیوٹرائزڈ اکاؤنٹنگ سسٹم ہر رسید، ادائیگی اور سابقہ بقایا کا مکمل شفاف ریکارڈ رکھتا ہے جس کی رسید آپ کو موقع پر پرنٹ ہو کر ملتی ہے۔
+                Visit our Okara depot or speak with your regional van salesman to register your workshop. Every invoice, partial payment, and running balance is tracked transparently in our computerized POS with printed receipts.
               </div>
             </details>
           </div>
@@ -1092,26 +1238,26 @@ export const HomePage: React.FC = () => {
         <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: '38px' }}>
             <div style={{ color: '#f59e0b', fontWeight: 800, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              اوکاڑہ مرکزی ڈپو و سیلز کاؤنٹر
+              Okara Central Depot &amp; Sales Counter
             </div>
-            <h2 style={{ fontSize: '2.1rem', fontWeight: 900, color: '#ffffff', margin: '6px 0 0 0' }}>
-              ڈپو لوکیشن اور براہِ راست رابطے کے ذرائع
+            <h2 style={{ fontSize: '2.05rem', fontWeight: 900, color: '#ffffff', margin: '6px 0 0 0' }}>
+              Location &amp; Direct Contact Channels
             </h2>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '22px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '22px' }}>
             <div style={{ backgroundColor: '#131927', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '28px' }}>
               <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
                 <MapPin size={24} />
               </div>
               <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ffffff', margin: '0 0 8px 0' }}>
-                مرکزی ڈپو ایڈریس (Location)
+                Central Depot Address
               </h3>
               <p style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.6, margin: 0 }}>
                 {company.address}
               </p>
               <div style={{ color: '#f59e0b', fontSize: '0.82rem', fontWeight: 800, marginTop: '8px' }}>
-                ڈسٹری بیوشن زونز: {company.operationalAreas}
+                Distribution Zones: {company.operationalAreas}
               </div>
             </div>
 
@@ -1120,13 +1266,13 @@ export const HomePage: React.FC = () => {
                 <Phone size={24} />
               </div>
               <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ffffff', margin: '0 0 8px 0' }}>
-                فون و موبائل نمبرز (Hotlines)
+                Direct Hotlines
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.92rem' }}>
                 <div style={{ color: '#ffffff', fontWeight: 800 }}>{company.phone}</div>
-                <div style={{ color: '#94a3b8', fontSize: '0.82rem' }}>پروپرائیٹرز: {company.proprietorNames}</div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#22c55e', fontWeight: 800, fontSize: '0.88rem', marginTop: '4px' }}>
-                  <span>🟢 24/7 کھلا ہے (جمعہ تعطیل منسوخ)</span>
+                <div style={{ color: '#94a3b8', fontSize: '0.82rem' }}>Proprietors: {company.proprietorNames}</div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#22c55e', fontWeight: 800, fontSize: '0.86rem', marginTop: '4px' }}>
+                  <span>🟢 Open 24/7 (All Days Including Friday)</span>
                 </div>
               </div>
             </div>
@@ -1137,10 +1283,10 @@ export const HomePage: React.FC = () => {
                   <Send size={24} />
                 </div>
                 <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ffffff', margin: '0 0 8px 0' }}>
-                  فوری واٹس ایپ بکنگ (WhatsApp)
+                  Instant WhatsApp Booking
                 </h3>
                 <p style={{ color: '#94a3b8', fontSize: '0.88rem', lineHeight: 1.6, margin: '0 0 16px 0' }}>
-                  ہول سیل کاٹن ریٹس اور وین سپلائی کے لیے براہِ راست سیلز کوآرڈینیٹر سے رابطہ کریں۔
+                  Message our sales coordinator directly for live carton rate sheets and van dispatch timings.
                 </p>
               </div>
               <a
@@ -1163,13 +1309,76 @@ export const HomePage: React.FC = () => {
                   width: 'fit-content'
                 }}
               >
-                <span>واٹس ایپ پر میسج بھیجیں</span>
+                <span>Message on WhatsApp</span>
                 <ArrowRight size={16} />
               </a>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Fullscreen Image Lightbox Modal */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(3, 7, 18, 0.92)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 99999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '1080px',
+              width: '100%',
+              backgroundColor: '#0f172a',
+              borderRadius: '18px',
+              border: '1px solid rgba(245, 158, 11, 0.4)',
+              overflow: 'hidden',
+              boxShadow: '0 25px 60px rgba(0,0,0,0.8)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 20px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+              <div>
+                <div style={{ fontWeight: 900, color: '#ffffff', fontSize: '1.02rem' }}>{lightboxImage.title}</div>
+                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>{lightboxImage.caption}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.1)',
+                  border: 'none',
+                  color: '#ffffff',
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div style={{ backgroundColor: '#030712', display: 'flex', alignItems: 'center', justifyContent: 'center', maxHeight: '78vh' }}>
+              <img
+                src={lightboxImage.src}
+                alt={lightboxImage.title}
+                style={{ width: '100%', maxHeight: '78vh', objectFit: 'contain', display: 'block' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

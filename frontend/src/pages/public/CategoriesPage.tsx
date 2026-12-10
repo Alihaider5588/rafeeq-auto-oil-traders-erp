@@ -55,10 +55,10 @@ export const CategoriesPage: React.FC = () => {
           <span style={{ color: '#0f172a', fontWeight: 600 }}>Product Categories</span>
         </div>
         <h1 style={{ fontSize: '2.2rem', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
-          پروڈکٹ کیٹیگریز و اقسام (Categories)
+          Product Categories & Lubricant Lines
         </h1>
         <p style={{ color: '#64748b', fontSize: '0.95rem', margin: '6px 0 0 0' }}>
-          پیٹرول کار لبریکنٹس، ہیوی کمرشل ڈیزل آئل، ٹریکٹر و ایگریکلچر لبریکنٹس، موٹر سائیکل 4T آئلز اور گارڈ فلٹرز۔
+          Passenger car synthetic oils, heavy-duty commercial diesel lubricants, tractor & agri oils, 4T motorcycle oils, and genuine Guard filters.
         </p>
       </div>
 

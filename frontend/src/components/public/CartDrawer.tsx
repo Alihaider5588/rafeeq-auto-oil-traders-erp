@@ -188,7 +188,7 @@ export const CartDrawer: React.FC = () => {
                 Order Received in Queue!
               </h3>
               <p style={{ fontSize: '0.88rem', color: '#64748b', lineHeight: 1.5, margin: '0 0 20px 0' }}>
-                آپ کا آرڈر موصول ہو چکا ہے۔ ہمارے سیلز کوآرڈینیٹر آپ سے فون پر رابطہ کر کے تصدیق کے بعد مال روانہ کریں گے۔
+                Your wholesale order has been received in queue. Our sales coordinator will call shortly to confirm dispatch from Okara Depot.
               </p>
 
               <div style={{

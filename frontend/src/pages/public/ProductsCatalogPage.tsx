@@ -133,10 +133,10 @@ export const ProductsCatalogPage: React.FC = () => {
           <span style={{ color: '#0f172a', fontWeight: 600 }}>Products Catalog</span>
         </div>
         <h1 style={{ fontSize: '2.2rem', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
-          مستند لبریکنٹس و آئل فلٹرز کیٹلاگ (Products Catalog)
+          Certified Lubricants & Filters Catalog
         </h1>
         <p style={{ color: '#64748b', fontSize: '0.95rem', margin: '6px 0 0 0' }}>
-          اوکاڑہ، ساہیوال، قصور اور دیپالپور میں 100% اصل کمپنی مہر بند انجن آئل، گارڈ فلٹرز اور ہول سیل کاٹن سپلائی۔
+          100% factory-sealed engine oils, Guard filters, and bulk carton wholesale supply across Okara, Sahiwal, Kasur & Dipalpur.
         </p>
       </div>
 

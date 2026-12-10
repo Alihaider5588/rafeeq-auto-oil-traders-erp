@@ -80,20 +80,20 @@ export const ContactPage: React.FC = () => {
           <ChevronRight size={14} />
           <span style={{ color: '#0f172a', fontWeight: 600 }}>Contact Us</span>
         </div>
-        <h1 style={{ fontSize: '2.4rem', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
-          رابطہ و ڈپو لوکیشن (Contact & Location)
+        <h1 style={{ fontSize: '2.35rem', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
+          Contact & Okara Central Depot Location
         </h1>
         <p style={{ color: '#64748b', fontSize: '0.98rem', margin: '6px 0 0 0' }}>
-          ہول سیل کاٹن ریٹ لسٹ، وین ڈلیوری شیڈول یا فوری آرڈر کے لیے ہم سے رابطہ کریں۔
+          Connect with us for wholesale carton price lists, van delivery schedules, or urgent lubricant orders.
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '40px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '36px' }}>
         {/* Left: Contact Information Details */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 16px rgba(0,0,0,0.04)' }}>
             <h3 style={{ fontSize: '1.3rem', fontWeight: 900, color: '#0f172a', margin: '0 0 20px 0' }}>
-              مرکزی ڈپو کی معلومات (Depot Details)
+              Central Depot Information
             </h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
@@ -102,7 +102,7 @@ export const ContactPage: React.FC = () => {
                   <MapPin size={24} />
                 </div>
                 <div>
-                  <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>ڈپو و کاؤنٹر کا پتہ</div>
+                  <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>Depot & Counter Address</div>
                   <div style={{ fontSize: '0.9rem', color: '#475569', marginTop: '3px', lineHeight: 1.5 }}>
                     {company.address}
                   </div>
@@ -125,7 +125,7 @@ export const ContactPage: React.FC = () => {
                         border: '1px solid #fde68a'
                       }}
                     >
-                      <Navigation size={13} /> گوگل میپس پر راستہ دیکھیں
+                      <Navigation size={13} /> Open Directions on Google Maps
                     </a>
                   </div>
                 </div>
@@ -136,12 +136,12 @@ export const ContactPage: React.FC = () => {
                   <Phone size={24} />
                 </div>
                 <div>
-                  <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>فون و ہیلپ لائن نمبرز</div>
+                  <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>Phone & Direct Helplines</div>
                   <div style={{ fontSize: '0.92rem', color: '#0284c7', marginTop: '3px', fontWeight: 700 }}>
                     <a href={`tel:${cleanWa}`} style={{ color: '#0284c7', textDecoration: 'none' }}>{company.phone}</a>
                   </div>
                   <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px' }}>
-                    پروپرائیٹرز: <strong>{company.proprietorNames}</strong>
+                    Proprietors: <strong>{company.proprietorNames}</strong>
                   </div>
                 </div>
               </div>
@@ -151,12 +151,12 @@ export const ContactPage: React.FC = () => {
                   <Clock size={24} />
                 </div>
                 <div>
-                  <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>اوقاتِ کار (Timings)</div>
+                  <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>Operating Hours</div>
                   <div style={{ fontSize: '0.9rem', color: '#15803d', marginTop: '2px', fontWeight: 800 }}>
-                    🟢 24/7 کھلا ہے (چوبیس گھنٹے سروس دستیاب ہے)
+                    🟢 Open 24/7 (Round-the-Clock Service)
                   </div>
                   <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
-                    جمعہ تعطیل منسوخ — ہفتے کے ساتوں دن بلاتعطل فراہمی
+                    All 7 days operational including Friday — uninterrupted wholesale dispatch
                   </div>
                 </div>
               </div>
@@ -166,7 +166,7 @@ export const ContactPage: React.FC = () => {
                   <Mail size={24} />
                 </div>
                 <div>
-                  <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>ای میل پتہ</div>
+                  <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>Email Address</div>
                   <div style={{ fontSize: '0.88rem', color: '#64748b', marginTop: '2px' }}>
                     <a href={`mailto:${company.email}`} style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 600 }}>
                       {company.email}
@@ -192,9 +192,9 @@ export const ContactPage: React.FC = () => {
             boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
           }}>
             <div>
-              <div style={{ fontWeight: 900, fontSize: '1.1rem', color: '#ffffff' }}>فوری ہول سیل ریٹ لسٹ درکار ہے؟</div>
+              <div style={{ fontWeight: 900, fontSize: '1.1rem', color: '#ffffff' }}>Need Today&apos;s Wholesale Rate List?</div>
               <div style={{ fontSize: '0.84rem', color: '#94a3b8', marginTop: '4px' }}>
-                سیلز آفیسر سے واٹس ایپ پر براہِ راست بات کریں: <strong>{company.whatsapp || '0306-9258573'}</strong>
+                Chat directly with our sales coordinator on WhatsApp: <strong>{company.whatsapp || '0306-9258573'}</strong>
               </div>
             </div>
             <a
@@ -215,35 +215,35 @@ export const ContactPage: React.FC = () => {
                 gap: '8px',
               }}
             >
-              <span>واٹس ایپ چیٹ شروع کریں</span>
+              <span>Start WhatsApp Chat</span>
             </a>
           </div>
         </div>
 
         {/* Right: Message / Quote Request Form */}
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '36px', boxShadow: '0 4px 16px rgba(0,0,0,0.04)' }}>
+        <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 16px rgba(0,0,0,0.04)' }}>
           <h3 style={{ fontSize: '1.3rem', fontWeight: 900, color: '#0f172a', margin: '0 0 6px 0' }}>
-            پیغام یا ریٹ کوٹیشن کی درخواست بھیجیں
+            Send a Message or Wholesale Quote Request
           </h3>
           <p style={{ color: '#64748b', fontSize: '0.88rem', margin: '0 0 24px 0' }}>
-            نیچے دیا گیا فارم پُر کریں، ہمارا نمائندہ جلد آپ سے رابطہ کرے گا۔
+            Fill out the form below and our sales representative will contact you promptly.
           </p>
 
           {success ? (
             <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '12px', padding: '24px', textAlign: 'center' }}>
               <CheckCircle2 size={42} color="#16a34a" style={{ margin: '0 auto 12px auto' }} />
               <h4 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#166534', margin: '0 0 6px 0' }}>
-                آپ کا پیغام موصول ہو گیا ہے!
+                Message Received Successfully!
               </h4>
               <p style={{ color: '#15803d', fontSize: '0.88rem', margin: '0 0 16px 0' }}>
-                ہمارا سیلز نمائندہ آپ کے فراہم کردہ فون نمبر پر جلد رابطہ کرے گا۔
+                Our sales representative will call you shortly on your provided number.
               </p>
               <button
                 type="button"
                 onClick={() => setSuccess(false)}
                 className="btn btn-outline-primary btn-sm"
               >
-                نیا پیغام بھیجیں
+                Send Another Message
               </button>
             </div>
           ) : (
@@ -256,12 +256,12 @@ export const ContactPage: React.FC = () => {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                  آپ کا نام / دکان کا نام *
+                  Your Name / Workshop Name *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="مثلاً: علی رضا / رضا آٹو ورکشاپ"
+                  placeholder="e.g. Ali Raza / Raza Auto Workshop"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   style={{
@@ -278,7 +278,7 @@ export const ContactPage: React.FC = () => {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                  موبائل / واٹس ایپ نمبر *
+                  Mobile / WhatsApp Number *
                 </label>
                 <input
                   type="tel"
@@ -300,11 +300,11 @@ export const ContactPage: React.FC = () => {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                  موضوع / آرڈر کی قسم
+                  Subject / Order Inquiry Type
                 </label>
                 <input
                   type="text"
-                  placeholder="مثلاً: کاٹن ہول سیل ریٹس یا وین ڈلیوری شیڈول"
+                  placeholder="e.g. Wholesale Carton Rates or Delivery Route Timing"
                   value={formData.subject}
                   onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                   style={{
@@ -321,12 +321,12 @@ export const ContactPage: React.FC = () => {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                  پیغام یا مطلوبہ آئل گریڈز کی تفصیل
+                  Message or Required Oil Grades
                 </label>
                 <textarea
                   rows={4}
                   required
-                  placeholder="مطلوبہ برانڈز اور کاٹن کی تعداد درج کریں..."
+                  placeholder="Specify required brands, grades, and carton quantities..."
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   style={{
@@ -363,7 +363,7 @@ export const ContactPage: React.FC = () => {
                 }}
               >
                 <Send size={16} />
-                <span>{loading ? 'پیغام بھیجا جا رہا ہے...' : 'پیغام روانہ کریں'}</span>
+                <span>{loading ? 'Sending Message...' : 'Send Inquiry'}</span>
               </button>
             </form>
           )}

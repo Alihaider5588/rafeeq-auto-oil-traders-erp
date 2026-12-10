@@ -121,7 +121,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
       <header style={{ backgroundColor: '#0d111c', borderBottom: '1px solid rgba(255, 185, 31, 0.25)', position: 'sticky', top: 0, zIndex: 50, backdropFilter: 'blur(16px)' }}>
         <div className="public-header-inner" style={{ maxWidth: '1280px', margin: '0 auto', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
           {/* Brand Logo & Title */}
-          <Link to="/website" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', minWidth: 0 }}>
+          <Link to="/website" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', minWidth: 0, flex: '1 1 auto' }}>
             <img
               src="/logo.png"
               alt="Rafiq Auto & Oil Traders"
@@ -129,21 +129,20 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
               style={{ width: '44px', height: '44px', objectFit: 'contain', borderRadius: '10px', boxShadow: '0 4px 14px rgba(0,0,0,0.5)', flexShrink: 0, backgroundColor: '#ffffff', padding: '3px', border: '1px solid rgba(255, 185, 31, 0.4)' }}
             />
             <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-              <div className="public-brand-title" style={{ fontSize: '1.2rem', fontWeight: 900, color: '#ffffff', letterSpacing: '0.02em', lineHeight: 1.2 }}>
+              <div className="public-brand-title" style={{ fontSize: '1.15rem', fontWeight: 900, color: '#ffffff', letterSpacing: '0.02em', lineHeight: 1.2 }}>
                 RAFIQ AUTO & OIL <span style={{ color: '#ffb91f' }}>TRADERS</span>
               </div>
               <div 
-                className="urdu-text public-brand-subtitle"
+                className="public-brand-subtitle"
                 style={{ 
-                  fontSize: '0.86rem', 
-                  color: '#e2e8f0', 
+                  fontSize: '0.78rem', 
+                  color: '#94a3b8', 
                   fontWeight: 600, 
-                  marginTop: '1px',
-                  letterSpacing: '0.01em',
-                  opacity: 0.9
+                  marginTop: '2px',
+                  letterSpacing: '0.02em',
                 }}
               >
-                رفیق آٹو اینڈ آئل ٹریڈرز - اوکاڑہ
+                Authorized Wholesale Lubricants Depot • Okara
               </div>
             </div>
           </Link>
@@ -311,6 +310,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
             {/* Cart Button */}
             <button
               onClick={() => setIsCartOpen(true)}
+              className="public-cart-btn"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -378,7 +378,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
             <div style={{ marginTop: '10px', paddingTop: '12px', borderTop: '1px solid #1e293b', fontSize: '0.8rem', color: '#94a3b8' }}>
               <div>📍 54-Stop Near MCB Bank, Dipalpur Road, Okara</div>
               <div style={{ marginTop: '4px', color: '#ffb91f', fontWeight: 700 }}>📞 0306-9258573 / 0327-7497457</div>
-              <div style={{ marginTop: '4px', color: '#22c55e', fontWeight: 700 }}>🟢 Open 24/7: 24 Hours / 7 Days (Friday Open / جمعہ تعطیل منسوخ)</div>
+              <div style={{ marginTop: '4px', color: '#22c55e', fontWeight: 700 }}>🟢 Open 24/7: Non-Stop Dispatch (All 7 Days Open)</div>
             </div>
           </div>
         )}
@@ -401,8 +401,8 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
                 <div style={{ color: '#ffffff', fontWeight: 900, fontSize: '1.2rem', letterSpacing: '0.03em', lineHeight: 1.2 }}>
                   RAFIQ AUTO & OIL <span style={{ color: '#ffb91f' }}>TRADERS</span>
                 </div>
-                <div className="urdu-text" style={{ color: '#ffb91f', fontSize: '0.92rem', fontWeight: 700, marginTop: '2px', lineHeight: 1.4 }}>
-                  رفیق آٹو اینڈ آئل ٹریڈرز - اوکاڑہ
+                <div style={{ color: '#ffb91f', fontSize: '0.84rem', fontWeight: 700, marginTop: '2px', lineHeight: 1.4 }}>
+                  Authorized Wholesale Lubricants Depot • Okara
                 </div>
               </div>
             </div>
