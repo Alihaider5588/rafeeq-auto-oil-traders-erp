@@ -67,7 +67,7 @@ export const CategoriesPage: React.FC = () => {
           Loading categories...
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '24px' }}>
           {categories.map((c) => {
             const Icon = categoryIcons[c.name] || Droplet;
             return (

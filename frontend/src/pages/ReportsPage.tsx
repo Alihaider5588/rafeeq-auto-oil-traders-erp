@@ -227,31 +227,31 @@ export const ReportsPage: React.FC = () => {
       {/* Tabs Switcher: AI Growth Predictions vs Profit & Loss */}
       <div className="no-print" style={{
         display: 'flex',
+        flexWrap: 'wrap',
         gap: '10px',
         borderBottom: '2px solid #e2e8f0',
-        marginBottom: '24px',
-        overflowX: 'auto',
-        WebkitOverflowScrolling: 'touch'
+        marginBottom: '24px'
       }}>
         <button
           type="button"
           onClick={() => setActiveTab('AI_GROWTH')}
           style={{
-            padding: '12px 20px',
+            padding: '12px 16px',
             background: activeTab === 'AI_GROWTH' ? '#fffbeb' : 'transparent',
             border: 'none',
             borderBottom: activeTab === 'AI_GROWTH' ? '3px solid #d97706' : '3px solid transparent',
             color: activeTab === 'AI_GROWTH' ? '#d97706' : '#64748b',
             borderRadius: '8px 8px 0 0',
             fontWeight: 800,
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
             marginBottom: '-2px',
             transition: 'all 0.15s ease',
-            whiteSpace: 'nowrap'
+            maxWidth: '100%',
+            textAlign: 'left'
           }}
         >
           <TrendingUp size={18} /> Sales Forecast & Business Health (کاروباری کارکردگی و اسٹاک کھپت)
@@ -261,21 +261,22 @@ export const ReportsPage: React.FC = () => {
           type="button"
           onClick={() => setActiveTab('PL')}
           style={{
-            padding: '12px 20px',
+            padding: '12px 16px',
             background: activeTab === 'PL' ? '#eff6ff' : 'transparent',
             border: 'none',
             borderBottom: activeTab === 'PL' ? '3px solid #2563eb' : '3px solid transparent',
             color: activeTab === 'PL' ? '#2563eb' : '#64748b',
             borderRadius: '8px 8px 0 0',
             fontWeight: 800,
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
             marginBottom: '-2px',
             transition: 'all 0.15s ease',
-            whiteSpace: 'nowrap'
+            maxWidth: '100%',
+            textAlign: 'left'
           }}
         >
           <BarChart3 size={18} /> Profit & Loss Statement (خالص نفع و نقصان گوشوارہ)
@@ -466,7 +467,7 @@ export const ReportsPage: React.FC = () => {
                   </h3>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
                   {aiData.actionableTips.map((tip: any, idx: number) => (
                     <div key={idx} className="card" style={{
                       margin: 0,
@@ -526,7 +527,7 @@ export const ReportsPage: React.FC = () => {
               </div>
 
               {/* Grid: Stock Run-Out Prediction & Top Market Debtors */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '24px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '24px' }}>
                 
                 {/* Product Inventory Velocity & Stockout Risk */}
                 <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -918,7 +919,7 @@ export const ReportsPage: React.FC = () => {
               </h3>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
               {/* Top Purchasing Customers by Sales Volume */}
               <div className="card">
                 <div className="card-header">
@@ -1013,7 +1014,7 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '20px', marginBottom: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px', marginBottom: '24px' }}>
             {/* Category-wise Breakdown */}
             <div className="card">
               <div className="card-header">
@@ -1181,8 +1182,8 @@ export const ReportsPage: React.FC = () => {
           <div style={{
             backgroundColor: '#ffffff',
             borderRadius: '16px',
-            width: '920px',
-            maxWidth: '96%',
+            width: '100%',
+            maxWidth: '920px',
             maxHeight: '94vh',
             display: 'flex',
             flexDirection: 'column',
@@ -1306,6 +1307,7 @@ export const ReportsPage: React.FC = () => {
                     1. EXECUTIVE FINANCIAL SUMMARY (خلاصہ نفع و نقصان)
                   </div>
 
+                  <div className="table-container" style={{ marginBottom: 0 }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #000' }}>
                     <tbody>
                       <tr style={{ borderBottom: '1px solid #ddd' }}>
@@ -1332,6 +1334,7 @@ export const ReportsPage: React.FC = () => {
                       </tr>
                     </tbody>
                   </table>
+                  </div>
                 </div>
 
                 {/* Category Profitability Breakdown Table */}
@@ -1348,6 +1351,7 @@ export const ReportsPage: React.FC = () => {
                       2. CATEGORY-WISE PROFIT & MARGIN BREAKDOWN (کیٹیگری وائز آمدن و مارجن)
                     </div>
 
+                    <div className="table-container" style={{ marginBottom: 0 }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #000' }}>
                       <thead>
                         <tr style={{ backgroundColor: '#e2e8f0', borderBottom: '1px solid #000' }}>
@@ -1373,6 +1377,7 @@ export const ReportsPage: React.FC = () => {
                         })}
                       </tbody>
                     </table>
+                    </div>
                   </div>
                 )}
 
@@ -1390,6 +1395,7 @@ export const ReportsPage: React.FC = () => {
                       3. TOP PRODUCT EARNERS & SALES VELOCITY (نمایاں آئٹمز و منافع)
                     </div>
 
+                    <div className="table-container" style={{ marginBottom: 0 }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #000' }}>
                       <thead>
                         <tr style={{ backgroundColor: '#e2e8f0', borderBottom: '1px solid #000' }}>
@@ -1414,6 +1420,7 @@ export const ReportsPage: React.FC = () => {
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   </div>
                 )}
 

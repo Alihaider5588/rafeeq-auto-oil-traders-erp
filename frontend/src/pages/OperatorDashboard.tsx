@@ -191,7 +191,7 @@ export const OperatorDashboard: React.FC = () => {
             </Link>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '10px', maxHeight: '280px', overflowY: 'auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '10px', maxHeight: '280px', overflowY: 'auto' }}>
             {pendingDeliveries.map((pd) => (
               <div
                 key={pd.saleId}

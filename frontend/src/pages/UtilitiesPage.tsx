@@ -442,12 +442,13 @@ export const UtilitiesPage: React.FC = () => {
       )}
 
       {/* Vyapaar Split Grid */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '290px 1fr',
-        gap: '24px',
-        alignItems: 'start'
-      }}>
+      <div
+        className="split-panel-layout"
+        style={{
+          gap: '24px',
+          alignItems: 'start'
+        }}
+      >
         {/* Left Dark Sidebar Panel */}
         <div style={{
           backgroundColor: '#171d2b',

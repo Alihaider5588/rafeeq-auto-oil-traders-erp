@@ -816,8 +816,9 @@ export const ConfidentialBrandPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <table className="table" style={{ width: '100%', margin: 0 }}>
+          <div className="card" style={{ padding: 0 }}>
+            <div className="table-container" style={{ marginBottom: 0 }}>
+              <table className="table" style={{ width: '100%', margin: 0 }}>
               <thead>
                 <tr>
                   <th>Code / Batch</th>
@@ -872,6 +873,7 @@ export const ConfidentialBrandPage: React.FC = () => {
                 })()}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
@@ -890,8 +892,9 @@ export const ConfidentialBrandPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <table className="table" style={{ width: '100%', margin: 0 }}>
+          <div className="card" style={{ padding: 0 }}>
+            <div className="table-container" style={{ marginBottom: 0 }}>
+              <table className="table" style={{ width: '100%', margin: 0 }}>
               <thead>
                 <tr>
                   <th>Purchase #</th>
@@ -974,6 +977,7 @@ export const ConfidentialBrandPage: React.FC = () => {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
@@ -992,8 +996,9 @@ export const ConfidentialBrandPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <table className="table" style={{ width: '100%', margin: 0 }}>
+          <div className="card" style={{ padding: 0 }}>
+            <div className="table-container" style={{ marginBottom: 0 }}>
+              <table className="table" style={{ width: '100%', margin: 0 }}>
               <thead>
                 <tr>
                   <th>Sale #</th>
@@ -1050,6 +1055,7 @@ export const ConfidentialBrandPage: React.FC = () => {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
@@ -1068,8 +1074,9 @@ export const ConfidentialBrandPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <table className="table" style={{ width: '100%', margin: 0 }}>
+          <div className="card" style={{ padding: 0 }}>
+            <div className="table-container" style={{ marginBottom: 0 }}>
+              <table className="table" style={{ width: '100%', margin: 0 }}>
               <thead>
                 <tr>
                   <th>Supplier Name</th>
@@ -1099,13 +1106,14 @@ export const ConfidentialBrandPage: React.FC = () => {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
 
       {/* Tab: Report */}
       {activeTab === 'report' && report && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '24px' }}>
           <div className="card">
             <h3 style={{ margin: '0 0 16px 0', fontSize: '1.1rem', fontWeight: 700, color: '#b91c1c' }}>
               Confidential Balance & Valuation
@@ -1155,7 +1163,7 @@ export const ConfidentialBrandPage: React.FC = () => {
       {/* Modal: Add Product */}
       {showProductModal && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1050, padding: '16px' }}>
-          <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)', width: '560px', maxWidth: '100%', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+          <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)', width: '100%', maxWidth: '560px', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', border: '1px solid #e2e8f0' }}>
             <div style={{ padding: '20px 24px', background: 'linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{ width: '38px', height: '38px', borderRadius: '10px', backgroundColor: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1322,7 +1330,7 @@ export const ConfidentialBrandPage: React.FC = () => {
       {/* Modal: Record Purchase */}
       {showPurchaseModal && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1050, padding: '16px' }}>
-          <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)', width: '520px', maxWidth: '100%', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+          <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)', width: '100%', maxWidth: '520px', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', border: '1px solid #e2e8f0' }}>
             <div style={{ padding: '20px 24px', background: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{ width: '38px', height: '38px', borderRadius: '10px', backgroundColor: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1556,7 +1564,7 @@ export const ConfidentialBrandPage: React.FC = () => {
       {/* Modal: Record Sale */}
       {showSaleModal && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1050, padding: '16px' }}>
-          <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)', width: '520px', maxWidth: '100%', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+          <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)', width: '100%', maxWidth: '520px', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', border: '1px solid #e2e8f0' }}>
             <div style={{ padding: '20px 24px', background: 'linear-gradient(135deg, #065f46 0%, #059669 100%)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{ width: '38px', height: '38px', borderRadius: '10px', backgroundColor: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

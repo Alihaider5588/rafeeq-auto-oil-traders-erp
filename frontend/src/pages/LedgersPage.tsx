@@ -3163,7 +3163,8 @@ export const LedgersPage: React.FC = () => {
                           )}
                         </div>
                       ) : (
-                      <table className="data-table" style={{ fontSize: '0.82rem', marginBottom: '14px' }}>
+                      <div className="table-container" style={{ marginBottom: '14px' }}>
+                      <table className="data-table" style={{ fontSize: '0.82rem', marginBottom: 0 }}>
                         <thead>
                           <tr style={{ backgroundColor: '#f1f5f9' }}>
                             <th style={{ width: '35px', textAlign: 'center' }}>#</th>
@@ -3210,6 +3211,7 @@ export const LedgersPage: React.FC = () => {
                           })}
                         </tbody>
                       </table>
+                      </div>
                       )}
 
                       {/* Sale Bill Calculation Summary */}
@@ -3270,7 +3272,8 @@ export const LedgersPage: React.FC = () => {
                       <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: '#b45309', marginBottom: '8px' }}>
                         ↩️ Purchase Return Items (سپلائر کو واپس کیا گیا مال)
                       </h4>
-                      <table className="data-table" style={{ fontSize: '0.82rem', marginBottom: '14px' }}>
+                      <div className="table-container" style={{ marginBottom: '14px' }}>
+                      <table className="data-table" style={{ fontSize: '0.82rem', marginBottom: 0 }}>
                         <thead>
                           <tr style={{ backgroundColor: '#fef3c7' }}>
                             <th style={{ width: '35px', textAlign: 'center' }}>#</th>
@@ -3292,6 +3295,7 @@ export const LedgersPage: React.FC = () => {
                           ))}
                         </tbody>
                       </table>
+                      </div>
                       <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '10px 14px', fontSize: '0.82rem' }}>
                         <div><b>Return #:</b> {selectedEntryDetail.purchaseReturn.returnNumber} | <b>Original Bill:</b> #{selectedEntryDetail.purchaseReturn.purchase?.invoiceNumber || '-'}</div>
                         <div><b>Total Value:</b> Rs. {Number(selectedEntryDetail.purchaseReturn.totalAmount).toLocaleString()}</div>
@@ -3369,7 +3373,8 @@ export const LedgersPage: React.FC = () => {
                       <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: '#1e293b', marginBottom: '8px' }}>
                         📥 Purchased Stock Items (کمپنی سے وصول شدہ مال کی تفصیل)
                       </h4>
-                      <table className="data-table" style={{ fontSize: '0.82rem', marginBottom: '14px' }}>
+                      <div className="table-container" style={{ marginBottom: '14px' }}>
+                      <table className="data-table" style={{ fontSize: '0.82rem', marginBottom: 0 }}>
                         <thead>
                           <tr style={{ backgroundColor: '#f1f5f9' }}>
                             <th style={{ width: '35px', textAlign: 'center' }}>#</th>
@@ -3416,6 +3421,7 @@ export const LedgersPage: React.FC = () => {
                           })}
                         </tbody>
                       </table>
+                      </div>
 
                       {/* Purchase Bill Calculation Summary */}
                       <div style={{
@@ -3589,8 +3595,8 @@ export const LedgersPage: React.FC = () => {
           <div style={{
             backgroundColor: '#ffffff',
             borderRadius: '16px',
-            width: '900px',
-            maxWidth: '96%',
+            width: '100%',
+            maxWidth: '900px',
             maxHeight: '92vh',
             display: 'flex',
             flexDirection: 'column',
@@ -3818,7 +3824,8 @@ export const LedgersPage: React.FC = () => {
                 </div>
 
                 {/* Ledger Transactions Table */}
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px', marginBottom: '20px' }}>
+                <div className="table-container" style={{ marginBottom: '20px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px', marginBottom: 0 }}>
                   <thead>
                     <tr style={{ backgroundColor: '#000000', color: '#ffffff' }}>
                       {ledgerStatementFields.colDate !== false && <th style={{ padding: '5px 6px', textAlign: 'left' }}>DATE</th>}
@@ -3862,6 +3869,7 @@ export const LedgersPage: React.FC = () => {
                     ))}
                   </tbody>
                 </table>
+                </div>
 
                 {/* Signatures & Verification */}
                 {ledgerStatementFields.signatures !== false && (
@@ -3905,8 +3913,8 @@ export const LedgersPage: React.FC = () => {
           <div style={{
             backgroundColor: '#ffffff',
             borderRadius: '16px',
-            width: '460px',
-            maxWidth: '96%',
+            width: '100%',
+            maxWidth: '460px',
             maxHeight: '94vh',
             display: 'flex',
             flexDirection: 'column',

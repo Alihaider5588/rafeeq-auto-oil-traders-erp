@@ -239,7 +239,7 @@ export const HomePage: React.FC = () => {
           pointerEvents: 'none'
         }} />
 
-        <div className="hero-grid" style={{ maxWidth: '1280px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '42px', alignItems: 'center' }}>
+        <div className="hero-grid" style={{ maxWidth: '1280px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '42px', alignItems: 'center' }}>
           <div className="hero-animate-left">
             {/* Live Status Badge with Pulse Radar */}
             <div className="hero-badge shimmer-badge" style={{
@@ -594,7 +594,7 @@ export const HomePage: React.FC = () => {
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '20px' }}>
             {Object.entries(heroGallery).map(([key, media]) => (
               <div
                 key={key}
@@ -715,13 +715,13 @@ export const HomePage: React.FC = () => {
             backgroundColor: '#090d16',
             borderRadius: '16px',
             border: '1px solid rgba(255,255,255,0.08)',
-            padding: '24px',
+            padding: 'clamp(16px, 3vw, 24px)',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: '28px',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+            gap: '24px',
             alignItems: 'center'
           }}>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ color: '#f59e0b', fontSize: '0.8rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '6px' }}>
                 Popular Models: {activeGuide.vehicles}
               </div>
@@ -757,6 +757,9 @@ export const HomePage: React.FC = () => {
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
+                  justifyContent: 'center',
+                  flexWrap: 'wrap',
+                  maxWidth: '100%',
                   gap: '8px',
                   boxShadow: '0 4px 14px rgba(245, 158, 11, 0.3)'
                 }}
@@ -1041,7 +1044,7 @@ export const HomePage: React.FC = () => {
           borderRadius: '24px',
           overflow: 'hidden',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
           alignItems: 'center',
           boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
           border: '1px solid rgba(245, 158, 11, 0.3)',

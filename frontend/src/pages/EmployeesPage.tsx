@@ -405,27 +405,26 @@ export const EmployeesPage: React.FC = () => {
       {/* Tabs */}
       <div style={{
         display: 'flex',
+        flexWrap: 'wrap',
         gap: '8px',
         borderBottom: '2px solid #e2e8f0',
-        marginBottom: '24px',
-        overflowX: 'auto',
-        WebkitOverflowScrolling: 'touch'
+        marginBottom: '24px'
       }}>
         <button
           type="button"
           onClick={() => setActiveTab('employees')}
           style={{
-            padding: '12px 20px',
+            padding: '12px 16px',
             border: 'none',
             background: activeTab === 'employees' ? '#fffbeb' : 'transparent',
             borderRadius: '8px 8px 0 0',
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             fontWeight: 800,
             cursor: 'pointer',
             color: activeTab === 'employees' ? '#d97706' : '#64748b',
             borderBottom: activeTab === 'employees' ? '3px solid #d97706' : '3px solid transparent',
             transition: 'all 0.15s ease',
-            whiteSpace: 'nowrap'
+            maxWidth: '100%'
           }}
         >
           Staff Directory ({employees.length})
@@ -435,17 +434,17 @@ export const EmployeesPage: React.FC = () => {
           type="button"
           onClick={() => setActiveTab('attendance')}
           style={{
-            padding: '12px 20px',
+            padding: '12px 16px',
             border: 'none',
             background: activeTab === 'attendance' ? '#fffbeb' : 'transparent',
             borderRadius: '8px 8px 0 0',
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             fontWeight: 800,
             cursor: 'pointer',
             color: activeTab === 'attendance' ? '#d97706' : '#64748b',
             borderBottom: activeTab === 'attendance' ? '3px solid #d97706' : '3px solid transparent',
             transition: 'all 0.15s ease',
-            whiteSpace: 'nowrap'
+            maxWidth: '100%'
           }}
         >
           Daily Attendance Sheet
@@ -455,17 +454,17 @@ export const EmployeesPage: React.FC = () => {
           type="button"
           onClick={() => setActiveTab('payroll')}
           style={{
-            padding: '12px 20px',
+            padding: '12px 16px',
             border: 'none',
             background: activeTab === 'payroll' ? '#fffbeb' : 'transparent',
             borderRadius: '8px 8px 0 0',
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             fontWeight: 800,
             cursor: 'pointer',
             color: activeTab === 'payroll' ? '#d97706' : '#64748b',
             borderBottom: activeTab === 'payroll' ? '3px solid #d97706' : '3px solid transparent',
             transition: 'all 0.15s ease',
-            whiteSpace: 'nowrap'
+            maxWidth: '100%'
           }}
         >
           Salary & Monthly Payroll

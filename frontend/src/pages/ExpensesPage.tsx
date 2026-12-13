@@ -3,7 +3,7 @@ import api from '../services/api';
 import { 
   DollarSign, Plus, Trash2, Calendar, Tag, Filter,
   TrendingDown, FileText, CheckCircle, AlertCircle, RefreshCw, Receipt,
-  Search, Download
+  Search, Download, X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { exportExpensesPDF } from '../utils/pdfExportUtils';
@@ -190,11 +190,11 @@ export const ExpensesPage: React.FC = () => {
   };
 
   return (
-    <div>
+    <div style={{ minWidth: 0, maxWidth: '100%' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#0f172a' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+          <h1 style={{ margin: 0, fontSize: 'clamp(1.2rem, 3vw, 1.5rem)', fontWeight: 800, color: '#0f172a' }}>
             Daily Business Expenses & Cash Outflow
           </h1>
           <p style={{ margin: '4px 0 0 0', color: '#64748b', fontSize: '0.875rem' }}>
@@ -202,7 +202,7 @@ export const ExpensesPage: React.FC = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button
             onClick={fetchExpenses}
             className="btn btn-secondary"
@@ -265,12 +265,12 @@ export const ExpensesPage: React.FC = () => {
 
       {/* Summary Cards */}
       {summary && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-          <div className="card" style={{ padding: '20px', borderLeft: '4px solid #ef4444' }}>
-            <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px', marginBottom: '20px' }}>
+          <div className="card" style={{ padding: '18px', borderLeft: '4px solid #ef4444', minWidth: 0 }}>
+            <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
               Total Expenses Recorded
             </div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#ef4444', marginTop: '6px' }}>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#ef4444', marginTop: '6px', overflowWrap: 'anywhere' }}>
               Rs. {Number(summary.totalExpense).toLocaleString()}
             </div>
             <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '4px' }}>
@@ -279,11 +279,11 @@ export const ExpensesPage: React.FC = () => {
           </div>
 
           {summary.byCategory.slice(0, 3).map(cat => (
-            <div key={cat.category} className="card" style={{ padding: '20px', borderLeft: '4px solid #d97706' }}>
-              <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
+            <div key={cat.category} className="card" style={{ padding: '18px', borderLeft: '4px solid #d97706', minWidth: 0 }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', lineHeight: 1.4, overflowWrap: 'break-word' }}>
                 {CATEGORY_LABELS[cat.category] || cat.category}
               </div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', marginTop: '6px' }}>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', marginTop: '6px', overflowWrap: 'anywhere' }}>
                 Rs. {Number(cat._sum.amount || 0).toLocaleString()}
               </div>
               <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '4px' }}>
@@ -295,51 +295,54 @@ export const ExpensesPage: React.FC = () => {
       )}
 
       {/* Search, Date Range & PDF Export Controls */}
-      <div className="card" style={{ padding: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: '320px', flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
+      <div className="card" style={{ padding: '14px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 260px', minWidth: 0, flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0, width: '100%' }}>
             <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
             <input
               type="text"
               placeholder="Search by description, memo, category, payee, amount..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="input-field"
-              style={{ width: '100%', paddingLeft: '36px', height: '38px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+              className="form-control"
+              style={{ width: '100%', minWidth: 0, paddingLeft: '36px', boxSizing: 'border-box' }}
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>From:</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 140px', minWidth: 0 }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b', flexShrink: 0 }}>From:</span>
             <input
               type="date"
               value={startDate}
               onChange={e => setStartDate(e.target.value)}
-              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+              className="form-control"
+              style={{ padding: '7px 10px', minWidth: 0, width: '100%' }}
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>To:</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 140px', minWidth: 0 }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b', flexShrink: 0 }}>To:</span>
             <input
               type="date"
               value={endDate}
               onChange={e => setEndDate(e.target.value)}
-              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+              className="form-control"
+              style={{ padding: '7px 10px', minWidth: 0, width: '100%' }}
             />
           </div>
 
           {(search || startDate || endDate) && (
             <button
               onClick={() => { setSearch(''); setStartDate(''); setEndDate(''); }}
-              style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+              className="btn btn-sm"
+              style={{ background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
             >
               Reset
             </button>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button
             onClick={() => exportExpensesPDF(filteredExpenses, selectedCategory ? (CATEGORY_LABELS[selectedCategory] || selectedCategory) : 'All Business Expenses')}
             className="btn btn-secondary"
@@ -362,15 +365,15 @@ export const ExpensesPage: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div className="card" style={{ padding: '16px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#64748b', fontSize: '0.85rem', fontWeight: 600 }}>
+      <div className="card" style={{ padding: '14px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b', fontSize: '0.85rem', fontWeight: 600, width: '100%' }}>
           <Filter size={16} /> Filter by Category:
         </div>
 
         <button
           onClick={() => setSelectedCategory('')}
           className={`badge ${selectedCategory === '' ? 'badge-primary' : 'badge-neutral'}`}
-          style={{ cursor: 'pointer', padding: '6px 14px', borderRadius: '20px', border: 'none' }}
+          style={{ cursor: 'pointer', padding: '7px 14px', borderRadius: '20px', border: 'none', minHeight: '34px', whiteSpace: 'normal', textAlign: 'left', maxWidth: '100%' }}
         >
           All Categories
         </button>
@@ -380,7 +383,7 @@ export const ExpensesPage: React.FC = () => {
             key={cat}
             onClick={() => setSelectedCategory(cat)}
             className={`badge ${selectedCategory === cat ? 'badge-primary' : 'badge-neutral'}`}
-            style={{ cursor: 'pointer', padding: '6px 14px', borderRadius: '20px', border: 'none' }}
+            style={{ cursor: 'pointer', padding: '7px 14px', borderRadius: '20px', border: 'none', minHeight: '34px', whiteSpace: 'normal', textAlign: 'left', maxWidth: '100%' }}
           >
             {CATEGORY_LABELS[cat]}
           </button>
@@ -388,115 +391,148 @@ export const ExpensesPage: React.FC = () => {
       </div>
 
       {/* Expenses Table */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <table className="table" style={{ width: '100%', margin: 0 }}>
-          <thead>
-            <tr>
-              <th>Date & Time</th>
-              <th>Category</th>
-              <th>Description / Memo</th>
-              <th>Payment Mode</th>
-              <th>Recorded By</th>
-              <th style={{ textAlign: 'right' }}>Amount</th>
-              <th style={{ textAlign: 'center' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredExpenses.length === 0 ? (
+      <div className="card" style={{ padding: 0 }}>
+        <div className="table-container" style={{ marginBottom: 0 }}>
+          <table className="data-table" style={{ width: '100%', margin: 0 }}>
+            <thead>
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
-                  No expenses recorded matching the selected filter.
-                </td>
+                <th>Date & Time</th>
+                <th>Category</th>
+                <th>Description / Memo</th>
+                <th>Payment Mode</th>
+                <th>Recorded By</th>
+                <th style={{ textAlign: 'right' }}>Amount</th>
+                <th style={{ textAlign: 'center' }}>Actions</th>
               </tr>
-            ) : (
-              filteredExpenses.map(exp => {
-                const rawDate = exp.expenseDate || exp.date || exp.createdAt || new Date();
-                const d = new Date(rawDate);
-                return (
-                  <tr key={exp.id}>
-                    <td style={{ fontWeight: 600, color: '#475569' }}>
-                      <div>{d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                        {d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                    </td>
-                    <td>
-                      <span className="badge badge-info">
-                        {CATEGORY_LABELS[exp.category] || exp.category}
-                      </span>
-                    </td>
-                    <td style={{ color: '#1e293b', fontWeight: 500 }}>
-                      {exp.description || '—'}
-                    </td>
-                    <td>
-                      <span className="badge badge-neutral" style={{ fontSize: '0.75rem' }}>
-                        {exp.paymentMethod}
-                      </span>
-                    </td>
-                    <td style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                      {exp.createdBy?.fullName || 'System Admin'}
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 800, color: '#ef4444', fontSize: '1rem' }}>
-                      Rs. {Number(exp.amount).toLocaleString()}
-                    </td>
-                    <td style={{ textAlign: 'center' }}>
-                      {canDeleteExpense ? (
-                        <button
-                          onClick={() => handleDelete(exp.id)}
-                          style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
-                          title="Delete Expense"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      ) : (
-                        <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>-</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                    Loading expense vouchers...
+                  </td>
+                </tr>
+              ) : filteredExpenses.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                    No expenses recorded matching the selected filter.
+                  </td>
+                </tr>
+              ) : (
+                filteredExpenses.map(exp => {
+                  const rawDate = exp.expenseDate || exp.date || exp.createdAt || new Date();
+                  const d = new Date(rawDate);
+                  return (
+                    <tr key={exp.id}>
+                      <td style={{ fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>
+                        <div>{d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+                        <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                          {d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      </td>
+                      <td>
+                        <span className="badge badge-info" style={{ whiteSpace: 'normal', lineHeight: 1.35, display: 'inline-block' }}>
+                          {CATEGORY_LABELS[exp.category] || exp.category}
+                        </span>
+                      </td>
+                      <td style={{ color: '#1e293b', fontWeight: 500, minWidth: '160px', maxWidth: '280px', overflowWrap: 'anywhere' }}>
+                        {exp.description || '—'}
+                      </td>
+                      <td>
+                        <span className="badge badge-neutral" style={{ fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                          {exp.paymentMethod}
+                        </span>
+                      </td>
+                      <td style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                        {exp.createdBy?.fullName || 'System Admin'}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 800, color: '#ef4444', fontSize: '1rem', whiteSpace: 'nowrap' }}>
+                        Rs. {Number(exp.amount).toLocaleString()}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        {canDeleteExpense ? (
+                          <button
+                            onClick={() => handleDelete(exp.id)}
+                            style={{
+                              background: '#fef2f2',
+                              border: '1px solid #fecaca',
+                              color: '#ef4444',
+                              cursor: 'pointer',
+                              minWidth: '38px',
+                              minHeight: '38px',
+                              borderRadius: '8px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                            title="Delete Expense"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        ) : (
+                          <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>-</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* Add Expense Modal - Premium Voucher Slip Template */}
+      {/* Add Expense Modal - Scrollable & Mobile Keyboard Safe */}
       {showAddModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '16px'
-        }}>
-          <div style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '520px',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-            border: '1px solid #e2e8f0',
-            overflow: 'hidden',
-            animation: 'fadeIn 0.2s ease-out'
-          }}>
+        <div
+          className="pos-modal-overlay"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.7)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 99999,
+            padding: '12px',
+            overflowY: 'auto'
+          }}
+        >
+          <div
+            className="pos-modal-dialog"
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '16px',
+              width: '100%',
+              maxWidth: '520px',
+              maxHeight: 'calc(100dvh - 24px)',
+              overflowY: 'auto',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+              border: '1px solid #e2e8f0',
+              animation: 'fadeIn 0.2s ease-out',
+              display: 'flex',
+              flexDirection: 'column'
+            }}
+          >
             {/* Voucher Header Banner */}
             <div style={{
               background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
               color: '#ffffff',
-              padding: '20px 24px',
+              padding: '16px 20px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              borderBottom: '2px solid #d97706'
+              gap: '10px',
+              borderBottom: '2px solid #d97706',
+              position: 'sticky',
+              top: 0,
+              zIndex: 2
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
                 <div style={{
-                  width: '42px',
-                  height: '42px',
+                  width: '40px',
+                  height: '40px',
                   borderRadius: '10px',
                   backgroundColor: '#d97706',
                   color: '#ffffff',
@@ -504,26 +540,44 @@ export const ExpensesPage: React.FC = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontWeight: 800,
+                  flexShrink: 0,
                   boxShadow: '0 4px 12px rgba(217, 119, 6, 0.35)'
                 }}>
-                  <Receipt size={22} />
+                  <Receipt size={20} />
                 </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+                <div style={{ minWidth: 0 }}>
+                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc' }}>
                     Payment & Expense Voucher
                   </h3>
-                  <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
-                    Rafiq Auto & Oil Traders &bull; Official Petty Cash Record
+                  <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
+                    Rafiq Auto & Oil Traders &bull; Petty Cash Record
                   </p>
                 </div>
               </div>
 
-              <span className="badge badge-warning" style={{ fontWeight: 800, fontSize: '0.7rem' }}>
-                CASH OUTFLOW
-              </span>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                aria-label="Close modal"
+                style={{
+                  background: 'rgba(255,255,255,0.12)',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  color: '#ffffff',
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                <X size={18} />
+              </button>
             </div>
 
-            <form onSubmit={handleCreate} style={{ padding: '24px' }}>
+            <form onSubmit={handleCreate} style={{ padding: '20px' }}>
               {/* Category Selection */}
               <div style={{ marginBottom: '16px' }}>
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
@@ -596,7 +650,7 @@ export const ExpensesPage: React.FC = () => {
               </div>
 
               {/* Payment Mode and Date Row */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
+              <div className="modal-grid-2col" style={{ marginBottom: '16px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
                     Disbursement Mode (طریقہ ادائیگی)
@@ -668,34 +722,20 @@ export const ExpensesPage: React.FC = () => {
               </div>
 
               {/* Action Buttons */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '14px', borderTop: '1px solid #f1f5f9' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '14px', borderTop: '1px solid #f1f5f9', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  style={{
-                    padding: '10px 20px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#ffffff',
-                    color: '#334155',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    fontSize: '0.88rem'
-                  }}
+                  className="btn btn-outline"
+                  style={{ minHeight: '42px' }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
+                  className="btn btn-primary"
                   style={{
-                    padding: '10px 24px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: '#d97706',
-                    color: '#ffffff',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    fontSize: '0.88rem',
+                    minHeight: '42px',
                     boxShadow: '0 2px 8px rgba(217, 119, 6, 0.35)',
                     display: 'flex',
                     alignItems: 'center',

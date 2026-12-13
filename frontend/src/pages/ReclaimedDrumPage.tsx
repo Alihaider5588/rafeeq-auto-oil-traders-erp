@@ -319,7 +319,7 @@ export const ReclaimedDrumPage: React.FC = () => {
       </div>
 
       {/* Main Grid: Rate Configuration & Fast POS Instructions */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px', marginBottom: '24px' }}>
         {/* Rate Update Box */}
         <div className="card" style={{ padding: '22px', borderRadius: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>

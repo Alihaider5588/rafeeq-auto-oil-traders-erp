@@ -63,7 +63,7 @@ export const AboutPage: React.FC = () => {
         boxShadow: '0 4px 20px rgba(0,0,0,0.04)',
         marginBottom: '40px',
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
         gap: '36px',
         alignItems: 'center',
       }}>

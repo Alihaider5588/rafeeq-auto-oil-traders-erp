@@ -769,9 +769,9 @@ export const SalesListPage: React.FC = () => {
       {/* Filter and Search Bar */}
       <div className="card" style={{ marginBottom: '20px', padding: '16px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', flex: 1 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', flex: '1 1 100%', minWidth: 0, maxWidth: '100%' }}>
             {/* Search Box */}
-            <div style={{ position: 'relative', minWidth: '220px', flex: 1 }}>
+            <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }}>
               <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input
                 type="text"
@@ -830,7 +830,7 @@ export const SalesListPage: React.FC = () => {
                   handleFilterSaleTypeChange(e.target.value);
                 }
               }}
-              style={{ width: 'auto', minWidth: '165px', height: '38px', fontSize: '0.85rem' }}
+              style={{ flex: '1 1 150px', minWidth: 0, width: '100%', maxWidth: '100%', height: '38px', fontSize: '0.85rem' }}
             >
               <option value="">All Types (تمام بل)</option>
               <option value="COUNTER_CASH">Counter Cash (نقد کاؤنٹر)</option>
@@ -846,7 +846,7 @@ export const SalesListPage: React.FC = () => {
               className="form-control"
               value={filterStatus}
               onChange={(e) => handleFilterStatusChange(e.target.value)}
-              style={{ width: 'auto', minWidth: '140px', height: '38px', fontSize: '0.85rem' }}
+              style={{ flex: '1 1 135px', minWidth: 0, width: '100%', maxWidth: '100%', height: '38px', fontSize: '0.85rem' }}
             >
               <option value="">All Statuses</option>
               <option value="COMPLETED">COMPLETED</option>
@@ -2247,7 +2247,7 @@ export const SalesListPage: React.FC = () => {
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           zIndex: 9999, padding: '20px'
         }}>
-          <div style={{ backgroundColor: '#fff', borderRadius: '16px', width: '750px', maxWidth: '95%', maxHeight: '88vh', overflowY: 'auto', padding: '24px' }}>
+          <div style={{ backgroundColor: '#fff', borderRadius: '16px', width: '100%', maxWidth: '750px', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
@@ -2452,9 +2452,9 @@ export const SalesListPage: React.FC = () => {
           <div style={{
             backgroundColor: '#fff',
             borderRadius: '16px',
-            width: '840px',
-            maxWidth: '95%',
-            maxHeight: '90vh',
+            width: '100%',
+            maxWidth: '840px',
+            maxHeight: 'calc(100dvh - 24px)',
             overflowY: 'auto',
             padding: '28px',
             boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
@@ -2540,7 +2540,7 @@ export const SalesListPage: React.FC = () => {
                   </button>
                 </div>
 
-                <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
+                <div className="table-container" style={{ border: '1px solid #e2e8f0', borderRadius: '8px', marginBottom: 0 }}>
                   <table className="table" style={{ width: '100%', margin: 0 }}>
                     <thead style={{ backgroundColor: '#f8fafc' }}>
                       <tr>
@@ -2849,9 +2849,9 @@ export const SalesListPage: React.FC = () => {
           <div style={{
             backgroundColor: '#fff',
             borderRadius: '16px',
-            width: '740px',
-            maxWidth: '95%',
-            maxHeight: '90vh',
+            width: '100%',
+            maxWidth: '740px',
+            maxHeight: 'calc(100dvh - 24px)',
             overflowY: 'auto',
             padding: '28px',
             boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
@@ -3056,7 +3056,7 @@ export const SalesListPage: React.FC = () => {
                 <label style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '8px', display: 'block' }}>
                   Products to Return (Enter Return Qty):
                 </label>
-                <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
+                <div className="table-container" style={{ border: '1px solid #e2e8f0', borderRadius: '8px', marginBottom: 0 }}>
                   <table className="table" style={{ width: '100%', margin: 0 }}>
                     <thead style={{ backgroundColor: '#f8fafc' }}>
                       <tr>
@@ -3180,8 +3180,10 @@ export const SalesListPage: React.FC = () => {
           <div style={{
             backgroundColor: '#fff',
             borderRadius: '16px',
-            width: '600px',
-            maxWidth: '95%',
+            width: '100%',
+            maxWidth: '600px',
+            maxHeight: 'calc(100dvh - 24px)',
+            overflowY: 'auto',
             padding: '24px',
             boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
           }}>

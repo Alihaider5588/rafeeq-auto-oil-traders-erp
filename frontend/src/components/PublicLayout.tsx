@@ -92,7 +92,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
   const cleanTiktokUrl = normalizeSocialUrl(companyInfo.tiktokUrl);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#0b0f19', color: '#0f172a', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh', overflowX: 'clip', backgroundColor: '#0b0f19', color: '#0f172a', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
       
       {/* Top Banner Notice - Ultra Clean Corporate Bar */}
       <div className="public-topbar" style={{ backgroundColor: '#090d16', color: '#cbd5e1', fontSize: '0.8rem', padding: '7px 20px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>

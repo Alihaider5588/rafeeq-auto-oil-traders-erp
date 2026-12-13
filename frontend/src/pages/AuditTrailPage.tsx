@@ -45,8 +45,8 @@ export const AuditTrailPage: React.FC = () => {
             Immutable chronological record of logins, transactions, stock adjustments, and staff operations
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <div style={{ position: 'relative', width: '280px' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0 }}>
+          <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0, maxWidth: '280px', width: '100%' }}>
             <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
             <input
               type="text"

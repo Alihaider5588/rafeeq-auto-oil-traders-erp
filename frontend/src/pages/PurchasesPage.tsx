@@ -2141,7 +2141,7 @@ export const PurchasesPage: React.FC = () => {
                 const purchaseFocList = extractJsonTag(selectedPurchase.notes, 'PURCHASE_FOC');
                 return (
                   <>
-                    <div style={{ marginBottom: '16px' }}>
+                    <div className="table-container" style={{ marginBottom: '16px' }}>
                       <table style={{
                         width: '100%',
                         borderCollapse: 'collapse',

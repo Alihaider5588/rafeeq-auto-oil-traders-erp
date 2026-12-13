@@ -1248,15 +1248,12 @@ export const UserManagementPage: React.FC = () => {
                     return (
                       <div
                         key={m.path}
+                        className="perm-module-row"
                         style={{
                           backgroundColor: '#ffffff',
                           borderRadius: '10px',
                           border: isTabActive ? '1.5px solid #93c5fd' : '1px solid #e2e8f0',
                           padding: '12px 16px',
-                          display: 'grid',
-                          gridTemplateColumns: 'minmax(250px, 1.3fr) 150px 170px 170px',
-                          gap: '12px',
-                          alignItems: 'center',
                           boxShadow: isTabActive ? '0 1px 3px rgba(37,99,235,0.06)' : 'none',
                           transition: 'all 0.15s ease'
                         }}

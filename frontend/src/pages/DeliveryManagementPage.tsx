@@ -601,21 +601,20 @@ export const DeliveryManagementPage: React.FC = () => {
 
       <div style={{
         display: 'flex',
+        flexWrap: 'wrap',
         borderBottom: '2px solid #e2e8f0',
         marginBottom: '24px',
-        gap: '8px',
-        overflowX: 'auto',
-        WebkitOverflowScrolling: 'touch'
+        gap: '8px'
       }}>
         <button
           type="button"
           onClick={() => setActiveTab('DISPATCHES')}
           style={{
-            padding: '12px 20px',
+            padding: '12px 16px',
             border: 'none',
             background: activeTab === 'DISPATCHES' ? '#fffbeb' : 'transparent',
             fontWeight: 800,
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             color: activeTab === 'DISPATCHES' ? '#d97706' : '#64748b',
             borderBottom: activeTab === 'DISPATCHES' ? '3px solid #d97706' : '3px solid transparent',
             borderRadius: '8px 8px 0 0',
@@ -624,7 +623,8 @@ export const DeliveryManagementPage: React.FC = () => {
             alignItems: 'center',
             gap: '8px',
             transition: 'all 0.15s ease',
-            whiteSpace: 'nowrap'
+            maxWidth: '100%',
+            textAlign: 'left'
           }}
         >
           <Package size={18} /> Daily Dispatch & Evening Sheets ({deliveries.length})
@@ -634,11 +634,11 @@ export const DeliveryManagementPage: React.FC = () => {
           type="button"
           onClick={() => setActiveTab('WEEKLY_SCHEDULES')}
           style={{
-            padding: '12px 20px',
+            padding: '12px 16px',
             border: 'none',
             background: activeTab === 'WEEKLY_SCHEDULES' ? '#fffbeb' : 'transparent',
             fontWeight: 800,
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             color: activeTab === 'WEEKLY_SCHEDULES' ? '#d97706' : '#64748b',
             borderBottom: activeTab === 'WEEKLY_SCHEDULES' ? '3px solid #d97706' : '3px solid transparent',
             borderRadius: '8px 8px 0 0',
@@ -647,7 +647,8 @@ export const DeliveryManagementPage: React.FC = () => {
             alignItems: 'center',
             gap: '8px',
             transition: 'all 0.15s ease',
-            whiteSpace: 'nowrap'
+            maxWidth: '100%',
+            textAlign: 'left'
           }}
         >
           <Calendar size={18} /> Weekly Recurring Routes ({schedules.length})
@@ -657,11 +658,11 @@ export const DeliveryManagementPage: React.FC = () => {
           type="button"
           onClick={() => setActiveTab('VEHICLES')}
           style={{
-            padding: '12px 20px',
+            padding: '12px 16px',
             border: 'none',
             background: activeTab === 'VEHICLES' ? '#fffbeb' : 'transparent',
             fontWeight: 800,
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             color: activeTab === 'VEHICLES' ? '#d97706' : '#64748b',
             borderBottom: activeTab === 'VEHICLES' ? '3px solid #d97706' : '3px solid transparent',
             borderRadius: '8px 8px 0 0',
@@ -670,7 +671,8 @@ export const DeliveryManagementPage: React.FC = () => {
             alignItems: 'center',
             gap: '8px',
             transition: 'all 0.15s ease',
-            whiteSpace: 'nowrap'
+            maxWidth: '100%',
+            textAlign: 'left'
           }}
         >
           <Truck size={18} /> Vehicles & Drivers List ({vehicles.length})
@@ -872,7 +874,7 @@ export const DeliveryManagementPage: React.FC = () => {
             )}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
             {vehicles.map((v) => {
               const vehicleSchedules = schedules.filter((s) => s.vehicleId === v.id);
 
@@ -1510,9 +1512,8 @@ export const DeliveryManagementPage: React.FC = () => {
                 {dispatchItems.map((it, idx) => (
                   <div
                     key={idx}
+                    className="dispatch-item-grid"
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: '3fr 1fr 1.2fr 1.5fr auto',
                       gap: '10px',
                       marginBottom: '10px',
                       alignItems: 'center',
@@ -1765,6 +1766,7 @@ export const DeliveryManagementPage: React.FC = () => {
                     </span>
                   )}
                 </div>
+                <div className="table-container" style={{ marginBottom: 0 }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                   <thead>
                     <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1.5px solid #cbd5e1' }}>
@@ -1821,6 +1823,7 @@ export const DeliveryManagementPage: React.FC = () => {
                     )}
                   </tbody>
                 </table>
+                </div>
               </div>
 
               {/* Financial Breakdown */}
@@ -1868,6 +1871,7 @@ export const DeliveryManagementPage: React.FC = () => {
                   <div style={{ fontWeight: 800, fontSize: '0.85rem', marginBottom: '6px', color: '#0f172a' }}>
                     🧾 Route Invoices Cut Today ({reconData.salesInvoices.length} Bills):
                   </div>
+                  <div className="table-container" style={{ marginBottom: 0 }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
                     <thead>
                       <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #cbd5e1' }}>
@@ -1890,6 +1894,7 @@ export const DeliveryManagementPage: React.FC = () => {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               )}
 

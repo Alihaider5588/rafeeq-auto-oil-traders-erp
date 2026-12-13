@@ -110,7 +110,8 @@ export const CartDrawer: React.FC = () => {
       <div style={{
         width: '100%',
         maxWidth: '460px',
-        height: '100vh',
+        height: '100dvh',
+        maxHeight: '100dvh',
         backgroundColor: '#ffffff',
         display: 'flex',
         flexDirection: 'column',

@@ -222,12 +222,13 @@ export const SettingsPage: React.FC = () => {
       )}
 
       {/* Vyapaar Style Split Layout */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '280px 1fr',
-        gap: '24px',
-        alignItems: 'start'
-      }}>
+      <div
+        className="split-panel-layout"
+        style={{
+          gap: '24px',
+          alignItems: 'start'
+        }}
+      >
         
         {/* Left Sidebar: Vyapaar Dark Panel with Search */}
         <div style={{
@@ -996,7 +997,7 @@ export const SettingsPage: React.FC = () => {
                 </label>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '16px' }}>
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 700 }}>Tax System Name</label>
                   <input

@@ -537,7 +537,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       <div className="main-content">
         {/* Top Header */}
         <header className="topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 auto' }}>
             {/* Desktop Sidebar Pin/Collapse Button */}
             <button
               type="button"
@@ -555,6 +555,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 justifyContent: 'center',
                 color: sidebarCollapsed ? '#b45309' : '#0f172a',
                 transition: 'all 0.2s ease',
+                flexShrink: 0,
               }}
               title={sidebarCollapsed ? 'Open / Pin Sidebar (Side menu band hai - mouse layein ya click karein)' : 'Collapse Sidebar (Side menu band karein)'}
             >
@@ -574,6 +575,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 alignItems: 'center',
                 justifyContent: 'center',
                 color: '#0f172a',
+                flexShrink: 0,
               }}
               className="mobile-nav-toggle"
               title="Open Navigation Menu"
@@ -584,16 +586,17 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <img 
               src="/logo.png" 
               alt="Rafiq Auto & Oil Traders" 
-              style={{ width: '38px', height: '38px', objectFit: 'contain', borderRadius: '10px', backgroundColor: '#fff', padding: '3px', boxShadow: '0 2px 6px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0' }} 
+              className="topbar-logo"
+              style={{ width: '38px', height: '38px', objectFit: 'contain', borderRadius: '10px', backgroundColor: '#fff', padding: '3px', boxShadow: '0 2px 6px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', flexShrink: 0 }} 
             />
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h1 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', margin: 0, letterSpacing: '-0.01em' }}>
+            <div style={{ minWidth: 0 }}>
+              <div className="topbar-brand-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <h1 className="topbar-title" style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', margin: 0, letterSpacing: '-0.01em' }}>
                   RAFIQ AUTO & OIL TRADERS
                 </h1>
-                <span style={{ color: '#cbd5e1', fontSize: '0.85rem' }}>|</span>
+                <span className="topbar-sep" style={{ color: '#cbd5e1', fontSize: '0.85rem' }}>|</span>
                 <span 
-                  className="urdu-text" 
+                  className="urdu-text topbar-urdu" 
                   style={{ 
                     fontSize: '0.95rem', 
                     color: '#d97706', 
@@ -604,13 +607,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   رفیق آٹو اینڈ آئل ٹریڈرز
                 </span>
               </div>
-              <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '1px', fontWeight: 500 }}>
+              <div className="topbar-address" style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '1px', fontWeight: 500 }}>
                 54-Stop Near MCB Bank, Dipalpur Road, Okara
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
             {/* Audio Feedback Controller */}
             <button
               type="button"

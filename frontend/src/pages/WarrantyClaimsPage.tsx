@@ -845,6 +845,7 @@ export const WarrantyClaimsPage: React.FC = () => {
                   <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
                     📦 Claimed Stock Details:
                   </div>
+                  <div className="table-container" style={{ marginBottom: 0 }}>
                   <table style={{ width: '100%', fontSize: '0.78rem', borderCollapse: 'collapse', border: '1px solid #e2e8f0' }}>
                     <thead>
                       <tr style={{ backgroundColor: '#f1f5f9', textAlign: 'left' }}>
@@ -863,6 +864,7 @@ export const WarrantyClaimsPage: React.FC = () => {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               )}
 
