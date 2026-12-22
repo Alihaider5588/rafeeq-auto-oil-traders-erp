@@ -54,9 +54,18 @@ export interface CatalogueColumns {
   packSpec: boolean;
   stock: boolean;
   purchasePrice: boolean;
+  purchasePriceCarton: boolean;
   salePrice: boolean;
+  salePriceCarton: boolean;
   specifications: boolean;
 }
+
+const getCartonRate = (unitPrice: number | string | undefined, conversionFactor: number) => {
+  const conv = Number(conversionFactor) || 1;
+  return Math.round(Number(unitPrice || 0) * conv * 100) / 100;
+};
+
+const hasCartonUnit = (p: Product) => Boolean(p.primaryUnit && Number(p.conversionFactor) > 1);
 
 export type PresetType = 'WHOLESALE' | 'PURCHASE_COST' | 'STOCK_INVENTORY' | 'SPEC_ONLY' | 'CUSTOM';
 
@@ -85,7 +94,9 @@ export const CataloguePage: React.FC = () => {
     packSpec: true,
     stock: false,
     purchasePrice: false,
+    purchasePriceCarton: false,
     salePrice: true,
+    salePriceCarton: false,
     specifications: false,
   });
 
@@ -154,7 +165,9 @@ export const CataloguePage: React.FC = () => {
         packSpec: true,
         stock: false,
         purchasePrice: false,
+        purchasePriceCarton: false,
         salePrice: true,
+        salePriceCarton: false,
         specifications: false,
       });
     } else if (preset === 'PURCHASE_COST') {
@@ -166,7 +179,9 @@ export const CataloguePage: React.FC = () => {
         packSpec: true,
         stock: false,
         purchasePrice: true,
+        purchasePriceCarton: false,
         salePrice: true,
+        salePriceCarton: false,
         specifications: false,
       });
     } else if (preset === 'STOCK_INVENTORY') {
@@ -178,7 +193,9 @@ export const CataloguePage: React.FC = () => {
         packSpec: true,
         stock: true,
         purchasePrice: true,
+        purchasePriceCarton: false,
         salePrice: true,
+        salePriceCarton: false,
         specifications: false,
       });
     } else if (preset === 'SPEC_ONLY') {
@@ -190,7 +207,9 @@ export const CataloguePage: React.FC = () => {
         packSpec: true,
         stock: false,
         purchasePrice: false,
+        purchasePriceCarton: false,
         salePrice: false,
+        salePriceCarton: false,
         specifications: true,
       });
     }
@@ -256,7 +275,17 @@ export const CataloguePage: React.FC = () => {
   // Generate Professional Multi-page PDF based on dynamic column selection
   const generatePDF = (customCols?: CatalogueColumns, customTitle?: string) => {
     const cols = customCols || columns;
-    const isWide = (cols.purchasePrice && cols.salePrice && cols.stock) || (cols.purchasePrice && cols.specifications);
+    const priceColsCount =
+      (cols.purchasePrice ? 1 : 0) +
+      (cols.purchasePriceCarton ? 1 : 0) +
+      (cols.salePrice ? 1 : 0) +
+      (cols.salePriceCarton ? 1 : 0);
+    const hasAnyPurchase = cols.purchasePrice || cols.purchasePriceCarton;
+    const hasAnySale = cols.salePrice || cols.salePriceCarton;
+    const isWide =
+      priceColsCount >= 3 ||
+      (hasAnyPurchase && hasAnySale && cols.stock) ||
+      (hasAnyPurchase && cols.specifications);
     const doc = new jsPDF({
       orientation: isWide ? 'landscape' : 'portrait',
       unit: 'mm',
@@ -280,11 +309,11 @@ export const CataloguePage: React.FC = () => {
 
     const subTitle =
       customTitle ||
-      (cols.purchasePrice && cols.salePrice
+      (hasAnyPurchase && hasAnySale
         ? 'OFFICIAL INTERNAL VALUATION & COST CATALOGUE (PURCHASE & SELLING RATES)'
-        : cols.purchasePrice
+        : hasAnyPurchase
         ? 'OFFICIAL COST & PURCHASE RATE CATALOGUE (خرید ریٹ)'
-        : cols.salePrice
+        : hasAnySale
         ? 'OFFICIAL WHOLESALE PRODUCT CATALOGUE (WITH RATES)'
         : 'OFFICIAL PRODUCT SPECIFICATION CATALOGUE (NO PRICES)');
     doc.text(subTitle, 14, 27);
@@ -302,15 +331,17 @@ export const CataloguePage: React.FC = () => {
     if (cols.category) headerRow.push('Category');
     if (cols.packSpec) headerRow.push('Packaging Spec');
     if (cols.stock) headerRow.push('In Stock');
-    if (cols.purchasePrice) headerRow.push('Purchase (PKR)');
-    if (cols.salePrice) headerRow.push('Selling (PKR)');
+    if (cols.purchasePrice) headerRow.push('Purchase /Pc (PKR)');
+    if (cols.purchasePriceCarton) headerRow.push('Purchase /Ctn (PKR)');
+    if (cols.salePrice) headerRow.push('Selling /Pc (PKR)');
+    if (cols.salePriceCarton) headerRow.push('Selling /Ctn (PKR)');
     if (cols.specifications) headerRow.push('Technical Specs');
 
     // 3. Prepare Body Data
     const bodyData = catalogProducts.map((p, idx) => {
       const packSpec =
-        p.primaryUnit && Number(p.conversionFactor) > 1
-          ? `1 ${p.primaryUnit.name} = ${p.conversionFactor} ${p.unit?.symbol || 'Pcs'}`
+        hasCartonUnit(p)
+          ? `1 ${p.primaryUnit!.name} = ${p.conversionFactor} ${p.unit?.symbol || 'Pcs'}`
           : `${p.unit?.name || 'Unit'}`;
 
       const row: string[] = [(idx + 1).toString()];
@@ -321,7 +352,21 @@ export const CataloguePage: React.FC = () => {
       if (cols.packSpec) row.push(packSpec);
       if (cols.stock) row.push(`${Number(p.currentStock || 0)} ${p.unit?.symbol || ''}`);
       if (cols.purchasePrice) row.push(`Rs. ${Number(p.purchasePrice || 0).toLocaleString()}`);
+      if (cols.purchasePriceCarton) {
+        row.push(
+          hasCartonUnit(p)
+            ? `Rs. ${getCartonRate(p.purchasePrice, p.conversionFactor).toLocaleString()}`
+            : '-'
+        );
+      }
       if (cols.salePrice) row.push(`Rs. ${Number(p.salePrice || 0).toLocaleString()}`);
+      if (cols.salePriceCarton) {
+        row.push(
+          hasCartonUnit(p)
+            ? `Rs. ${getCartonRate(p.salePrice, p.conversionFactor).toLocaleString()}`
+            : '-'
+        );
+      }
       if (cols.specifications) row.push(stripAllInternalTags(p.specifications) || stripAllInternalTags(p.description) || 'Standard lubricant');
 
       return row;
@@ -335,7 +380,7 @@ export const CataloguePage: React.FC = () => {
       margin: { left: 14, right: 14, bottom: 20 },
       theme: 'grid',
       headStyles: {
-        fillColor: cols.purchasePrice ? [15, 23, 42] : [217, 119, 6], // Slate for internal cost, amber for retail
+        fillColor: hasAnyPurchase ? [15, 23, 42] : [217, 119, 6], // Slate for internal cost, amber for retail
         textColor: [255, 255, 255],
         fontSize: 8.5,
         fontStyle: 'bold',
@@ -363,9 +408,9 @@ export const CataloguePage: React.FC = () => {
     });
 
     // Output PDF with descriptive filename
-    const filePrefix = cols.purchasePrice
+    const filePrefix = hasAnyPurchase
       ? 'Rafiq_Oil_Cost_Catalogue_With_Purchase_Rates'
-      : cols.salePrice
+      : hasAnySale
       ? 'Rafiq_Oil_Wholesale_Catalogue'
       : 'Rafiq_Oil_Specification_Catalogue';
 
@@ -397,7 +442,9 @@ export const CataloguePage: React.FC = () => {
                 packSpec: true,
                 stock: false,
                 purchasePrice: false,
+                purchasePriceCarton: false,
                 salePrice: true,
+                salePriceCarton: columns.salePriceCarton,
                 specifications: false,
               };
               generatePDF(wholesaleCols, 'OFFICIAL WHOLESALE PRODUCT CATALOGUE (WITH RATES)');
@@ -432,7 +479,9 @@ export const CataloguePage: React.FC = () => {
                 packSpec: true,
                 stock: false,
                 purchasePrice: true,
+                purchasePriceCarton: columns.purchasePriceCarton,
                 salePrice: true,
+                salePriceCarton: columns.salePriceCarton,
                 specifications: false,
               };
               generatePDF(purchaseCols, 'OFFICIAL INTERNAL VALUATION & COST CATALOGUE (PURCHASE & SELLING RATES)');
@@ -467,7 +516,9 @@ export const CataloguePage: React.FC = () => {
                 packSpec: true,
                 stock: false,
                 purchasePrice: false,
+                purchasePriceCarton: false,
                 salePrice: false,
+                salePriceCarton: false,
                 specifications: true,
               };
               generatePDF(specCols, 'OFFICIAL PRODUCT SPECIFICATION CATALOGUE (NO PRICES)');
@@ -668,7 +719,23 @@ export const CataloguePage: React.FC = () => {
                 borderRadius: '4px'
               }}>
                 <input type="checkbox" checked={columns.purchasePrice} onChange={() => toggleColumn('purchasePrice')} />
-                Purchase Rate (خرید ریٹ)
+                Purchase Rate / Pc (خرید فی پیس)
+              </label>
+
+              <label style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                color: columns.purchasePriceCarton ? '#047857' : '#1e293b',
+                cursor: 'pointer',
+                backgroundColor: columns.purchasePriceCarton ? '#dcfce7' : 'transparent',
+                padding: '2px 6px',
+                borderRadius: '4px'
+              }}>
+                <input type="checkbox" checked={columns.purchasePriceCarton} onChange={() => toggleColumn('purchasePriceCarton')} />
+                Purchase Rate / Carton (خرید فی کارٹن)
               </label>
 
               <label style={{
@@ -684,7 +751,23 @@ export const CataloguePage: React.FC = () => {
                 borderRadius: '4px'
               }}>
                 <input type="checkbox" checked={columns.salePrice} onChange={() => toggleColumn('salePrice')} />
-                Selling Rate (فروخت ریٹ)
+                Selling Rate / Pc (فروخت فی پیس)
+              </label>
+
+              <label style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                color: columns.salePriceCarton ? '#b45309' : '#1e293b',
+                cursor: 'pointer',
+                backgroundColor: columns.salePriceCarton ? '#fef3c7' : 'transparent',
+                padding: '2px 6px',
+                borderRadius: '4px'
+              }}>
+                <input type="checkbox" checked={columns.salePriceCarton} onChange={() => toggleColumn('salePriceCarton')} />
+                Selling Rate / Carton (فروخت فی کارٹن)
               </label>
 
               <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', fontWeight: 600, color: '#1e293b', cursor: 'pointer' }}>
@@ -877,22 +960,32 @@ export const CataloguePage: React.FC = () => {
                 )}
                 {columns.purchasePrice && (
                   <th style={{ padding: '12px 16px', textAlign: 'right', backgroundColor: '#1e293b' }}>
-                    Purchase Rate (خرید)
+                    Purchase / Pc (خرید)
                   </th>
                 )}
-                <th style={{ padding: '12px 16px', textAlign: 'right' }}>Selling Price (فروخت)</th>
+                {columns.purchasePriceCarton && (
+                  <th style={{ padding: '12px 16px', textAlign: 'right', backgroundColor: '#1e293b' }}>
+                    Purchase / Ctn (فی کارٹن)
+                  </th>
+                )}
+                {columns.salePrice && (
+                  <th style={{ padding: '12px 16px', textAlign: 'right' }}>Selling / Pc (فروخت)</th>
+                )}
+                {columns.salePriceCarton && (
+                  <th style={{ padding: '12px 16px', textAlign: 'right' }}>Selling / Ctn (فی کارٹن)</th>
+                )}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={columns.purchasePrice && columns.stock ? 9 : columns.purchasePrice || columns.stock ? 8 : 7} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+                  <td colSpan={12} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
                     Loading products for catalogue...
                   </td>
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.purchasePrice && columns.stock ? 9 : columns.purchasePrice || columns.stock ? 8 : 7} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+                  <td colSpan={12} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
                     No matching products found. (Try searching brand, code, or name).
                   </td>
                 </tr>
@@ -961,10 +1054,36 @@ export const CataloguePage: React.FC = () => {
                         <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}> /{p.unit?.symbol || ''}</span>
                       </td>
                     )}
-                    <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, color: '#d97706' }}>
-                      Rs. {Number(p.salePrice || 0).toLocaleString()}
-                      <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}> /{p.unit?.symbol || ''}</span>
-                    </td>
+                    {columns.purchasePriceCarton && (
+                      <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, color: '#047857', backgroundColor: '#ecfdf5' }}>
+                        {hasCartonUnit(p) ? (
+                          <>
+                            Rs. {getCartonRate(p.purchasePrice, p.conversionFactor).toLocaleString()}
+                            <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}> /{p.primaryUnit?.symbol || p.primaryUnit?.name || 'Ctn'}</span>
+                          </>
+                        ) : (
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>—</span>
+                        )}
+                      </td>
+                    )}
+                    {columns.salePrice && (
+                      <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, color: '#d97706' }}>
+                        Rs. {Number(p.salePrice || 0).toLocaleString()}
+                        <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}> /{p.unit?.symbol || ''}</span>
+                      </td>
+                    )}
+                    {columns.salePriceCarton && (
+                      <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, color: '#b45309' }}>
+                        {hasCartonUnit(p) ? (
+                          <>
+                            Rs. {getCartonRate(p.salePrice, p.conversionFactor).toLocaleString()}
+                            <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}> /{p.primaryUnit?.symbol || p.primaryUnit?.name || 'Ctn'}</span>
+                          </>
+                        ) : (
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>—</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
