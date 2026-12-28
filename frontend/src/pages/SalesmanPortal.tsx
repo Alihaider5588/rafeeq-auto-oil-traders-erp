@@ -196,7 +196,7 @@ export const SalesmanPortal: React.FC = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
   const canQuickAddProduct = isAdmin || user?.role === 'OPERATOR' || Boolean(user?.permissions?.includes('action:edit_product'));
-  const canDeleteDraft = isAdmin || Boolean(user?.permissions?.includes('action:delete_draft')) || Boolean(user?.permissions?.includes('action:delete_invoice'));
+  const canDeleteDraft = isAdmin || user?.role === 'OPERATOR' || Boolean(user?.permissions?.includes('action:delete_draft')) || Boolean(user?.permissions?.includes('action:delete_invoice'));
 
   // Quick Add Unregistered Product modal state
   const [showQuickProductModal, setShowQuickProductModal] = useState(false);

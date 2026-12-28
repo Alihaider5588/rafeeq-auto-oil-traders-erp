@@ -139,16 +139,21 @@ export const AdminDashboard: React.FC = () => {
   const shortageCount = Number(alerts?.outOfStockCount || 0) + Number(alerts?.lowStockCount || 0);
   const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-  // Build real 7-point sales trend from live recentSales (zero dummy data)
+  // Build real 7-day sales trend from live recentSales (zero dummy data)
   const trendPoints = (() => {
     const map = new Map<string, number>();
     (recentSales || []).forEach((s: any) => {
       const k = new Date(s.saleDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
       map.set(k, (map.get(k) || 0) + Number(s.netAmount || 0));
     });
-    const entries = Array.from(map.entries()).reverse().slice(-7);
-    if (entries.length === 0) return [{ label: 'Today', value: totalTodaySales }];
-    return entries.map(([label, value]) => ({ label, value }));
+    const days: { label: string; value: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+      days.push({ label, value: map.get(label) || 0 });
+    }
+    return days;
   })();
   const maxTrend = Math.max(1000, ...trendPoints.map((p) => p.value));
 
