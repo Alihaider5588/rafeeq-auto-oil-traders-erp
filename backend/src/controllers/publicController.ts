@@ -10,7 +10,7 @@ import { z } from 'zod';
 function stripInternalTags(text?: string | null): string {
   if (!text) return '';
   let current = text;
-  const knownTags = ['FOC_META', 'BATCH_PRICING', 'PURCHASE_FOC', 'DELIVERY_META', 'FOC_ITEMS', 'SPLIT_PAY', 'CREDIT_META'];
+  const knownTags = ['SCAN_BAR', 'SCAN_QR', 'FOC_META', 'BATCH_PRICING', 'PURCHASE_FOC', 'DELIVERY_META', 'FOC_ITEMS', 'SPLIT_PAY', 'CREDIT_META'];
   for (const tag of knownTags) {
     const prefix = `[${tag}:`;
     while (true) {

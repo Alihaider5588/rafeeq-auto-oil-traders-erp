@@ -33,6 +33,10 @@ import {
   Package
 } from 'lucide-react';
 import { exportStockAlertsPDF } from '../utils/stockAlertPdf';
+import { buildStockAlertsDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
+import { UniversalSearchBar } from '../components/UniversalSearchBar';
 
 export const AdminDashboard: React.FC = () => {
   const [stats, setStats] = useState<any>(null);
@@ -125,103 +129,282 @@ export const AdminDashboard: React.FC = () => {
     recentSales: []
   };
 
+  const totalTodaySales = Number(today?.totalSales || 0);
+  const counterAmt = Number(today?.counterSales || 0);
+  const vanAmt = Number(today?.vanSales || 0);
+  const chanTotal = counterAmt + vanAmt || totalTodaySales || 1;
+  const counterPct = Math.round((counterAmt / chanTotal) * 100);
+  const vanPct = totalTodaySales > 0 ? Math.max(0, 100 - counterPct) : 0;
+  const profitMarginPct = totalTodaySales > 0 ? ((Number(today?.netProfit || 0) / totalTodaySales) * 100).toFixed(1) : '0.0';
+  const shortageCount = Number(alerts?.outOfStockCount || 0) + Number(alerts?.lowStockCount || 0);
+  const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  // Build real 7-point sales trend from live recentSales (zero dummy data)
+  const trendPoints = (() => {
+    const map = new Map<string, number>();
+    (recentSales || []).forEach((s: any) => {
+      const k = new Date(s.saleDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+      map.set(k, (map.get(k) || 0) + Number(s.netAmount || 0));
+    });
+    const entries = Array.from(map.entries()).reverse().slice(-7);
+    if (entries.length === 0) return [{ label: 'Today', value: totalTodaySales }];
+    return entries.map(([label, value]) => ({ label, value }));
+  })();
+  const maxTrend = Math.max(1000, ...trendPoints.map((p) => p.value));
+
   return (
     <div>
-      {/* Professional Executive Enterprise Header */}
-      <div style={{
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-        border: '1px solid #334155',
-        borderRadius: '16px',
-        padding: '16px 18px',
-        marginBottom: '20px',
-        color: '#ffffff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '14px',
-        boxShadow: '0 4px 20px -2px rgba(15, 23, 42, 0.4)',
-        position: 'relative'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 240px' }}>
-          <div style={{
-            fontSize: '1.5rem',
-            backgroundColor: '#d97706',
-            color: '#fff',
-            borderRadius: '12px',
-            width: '46px',
-            height: '46px',
-            minWidth: '46px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontWeight: 800,
-            boxShadow: '0 4px 12px rgba(217, 119, 6, 0.35)'
-          }}>
-            <Droplets size={20} color="#ffffff" />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <h2 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0, color: '#f8fafc', lineHeight: 1.25 }}>
-                Rafiq Auto & Oil Traders
-              </h2>
-              <span className="badge badge-warning" style={{ fontWeight: 800, fontSize: '0.68rem', padding: '2px 6px' }}>ADMIN</span>
-            </div>
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#94a3b8', fontWeight: 500, lineHeight: 1.3 }}>
-              Executive Control Dashboard — Okara Central Terminal
-            </p>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '10px', width: 'auto' }}>
-          <button
-            onClick={fetchStats}
-            className="btn btn-primary"
-            style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', fontSize: '0.82rem' }}
-          >
-            <RefreshCw size={13} /> Refresh Live Data
-          </button>
-        </div>
-      </div>
-
-      {/* Title bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+      {/* Reference-Matched Business Overview Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-            Executive Admin Control Center
+          <h1 style={{ fontSize: '28px', fontWeight: 700, color: '#162840', margin: 0, letterSpacing: '-0.8px', lineHeight: 1.15 }}>
+            Business overview
           </h1>
-          <p style={{ fontSize: '0.825rem', color: '#64748b', margin: '4px 0 0 0' }}>
-            Consolidated live KPIs: Cash register, udhar balances, gross margins, and inventory valuation.
+          <p style={{ fontSize: '13px', color: '#63748a', margin: '4px 0 0 0' }}>
+            {todayLabel} • Okara • PKR
           </p>
         </div>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <ExportDropdown
+            label="Download"
+            variant="outline"
+            onExportPDF={() => exportStockAlertsPDF([...(alerts?.outOfStockProducts || []), ...(alerts?.lowStockProducts || [])], 'BUSINESS OVERVIEW STOCK ALERTS')}
+            onExportExcel={() => exportDatasetToExcel(buildStockAlertsDataset([...(alerts?.outOfStockProducts || []), ...(alerts?.lowStockProducts || [])], 'Business Overview Stock Alerts'))}
+            onExportWord={() => exportDatasetToWord(buildStockAlertsDataset([...(alerts?.outOfStockProducts || []), ...(alerts?.lowStockProducts || [])], 'Business Overview Stock Alerts'))}
+          />
+          <Link
+            to="/salesman"
+            className="btn btn-primary"
+            style={{ backgroundColor: '#ff812b', color: '#1b2431', borderColor: '#fa7e26', fontWeight: 700, fontSize: '13px', padding: '9px 15px', borderRadius: '8px', textDecoration: 'none' }}
+          >
+            + New sale
+          </Link>
+        </div>
       </div>
 
-      {/* TODAY'S KPI METRICS */}
+      {/* Reference-Matched Single Grouped 4-Column Financial Summary Card */}
+      <div
+        style={{
+          background: '#ffffff',
+          border: '1px solid #dfe5ec',
+          borderRadius: '13px',
+          boxShadow: '0 2px 3px rgba(18, 45, 73, 0.03)',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          padding: '20px 0',
+          marginBottom: '18px',
+        }}
+      >
+        <div style={{ padding: '0 22px', borderRight: '1px solid #e5ebf0' }}>
+          <div style={{ fontSize: '12px', color: '#63748a', fontWeight: 500 }}>Today&apos;s sales</div>
+          <div style={{ fontSize: 'clamp(22px, 2vw, 30px)', fontWeight: 700, color: '#162840', letterSpacing: '-0.8px', margin: '8px 0 4px', fontVariantNumeric: 'tabular-nums' }}>
+            {totalTodaySales.toLocaleString()}
+          </div>
+          <div style={{ fontSize: '12px', color: '#63748a' }}>{today?.salesCount || 0} invoices</div>
+        </div>
+
+        <div style={{ padding: '0 22px', borderRight: '1px solid #e5ebf0' }}>
+          <div style={{ fontSize: '12px', color: '#63748a', fontWeight: 500 }}>Cash received</div>
+          <div style={{ fontSize: 'clamp(22px, 2vw, 30px)', fontWeight: 700, color: '#162840', letterSpacing: '-0.8px', margin: '8px 0 4px', fontVariantNumeric: 'tabular-nums' }}>
+            {Number(today?.cashReceived || 0).toLocaleString()}
+          </div>
+          <div style={{ fontSize: '12px', color: '#63748a' }}>
+            Includes {Number(today?.recoveryReceived || 0).toLocaleString()} recovery
+          </div>
+        </div>
+
+        <div style={{ padding: '0 22px', borderRight: '1px solid #e5ebf0' }}>
+          <div style={{ fontSize: '12px', color: '#63748a', fontWeight: 500 }}>Credit sales</div>
+          <div style={{ fontSize: 'clamp(22px, 2vw, 30px)', fontWeight: 700, color: '#162840', letterSpacing: '-0.8px', margin: '8px 0 4px', fontVariantNumeric: 'tabular-nums' }}>
+            {Number(today?.creditSales || 0).toLocaleString()}
+          </div>
+          <div style={{ fontSize: '12px', color: '#63748a' }}>
+            Counter {Number(today?.counterCredit || 0).toLocaleString()} • Van {Number(today?.vanCredit || 0).toLocaleString()}
+          </div>
+        </div>
+
+        <div style={{ padding: '0 22px' }}>
+          <div style={{ fontSize: '12px', color: '#63748a', fontWeight: 500 }}>Net profit</div>
+          <div style={{ fontSize: 'clamp(22px, 2vw, 30px)', fontWeight: 700, color: Number(today?.netProfit || 0) >= 0 ? '#08795f' : '#bf3735', letterSpacing: '-0.8px', margin: '8px 0 4px', fontVariantNumeric: 'tabular-nums' }}>
+            {Number(today?.netProfit || 0).toLocaleString()}
+          </div>
+          <div style={{ fontSize: '12px', color: '#63748a' }}>{profitMarginPct}% margin</div>
+        </div>
+      </div>
+
+      {/* Reference-Matched 2-Column Middle Grid: Sales Trend + Sales by Channel */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '18px', marginBottom: '18px' }}>
+        <div style={{ background: '#ffffff', border: '1px solid #dfe5ec', borderRadius: '13px', padding: '20px', boxShadow: '0 2px 3px rgba(18, 45, 73, 0.03)', gridColumn: 'span 1' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+            <h2 style={{ fontSize: '17px', fontWeight: 700, color: '#162840', margin: 0 }}>Sales trend</h2>
+            <span style={{ fontSize: '12px', color: '#63748a', border: '1px solid #dfe5ec', padding: '4px 10px', borderRadius: '8px' }}>Recent live</span>
+          </div>
+          <p style={{ fontSize: '12px', color: '#63748a', margin: '0 0 10px 0' }}>
+            <span style={{ color: '#ea731d', fontWeight: 700 }}>●</span> Sales (PKR) from recent authorized invoices
+          </p>
+          <svg viewBox="0 0 580 185" width="100%" style={{ display: 'block' }}>
+            <defs>
+              <linearGradient id="rafiqSalesGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#ff922f" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#ff922f" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {[0, 1, 2, 3].map((idx) => (
+              <g key={idx}>
+                <path d={`M48 ${16 + idx * 44}h518`} stroke="#e5ebef" strokeDasharray="4 4" />
+                <text x="0" y={20 + idx * 44} fill="#74869c" fontSize="11">
+                  {Math.round(((3 - idx) / 3) * maxTrend / 1000)}k
+                </text>
+              </g>
+            ))}
+            {(() => {
+              const step = trendPoints.length > 1 ? 510 / (trendPoints.length - 1) : 0;
+              const coords = trendPoints.map((pt, i) => ({
+                x: trendPoints.length > 1 ? 52 + i * step : 300,
+                y: 148 - (pt.value / maxTrend) * 130,
+                label: pt.label,
+              }));
+              const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+              const areaPath = coords.length > 1
+                ? `${linePath} L${coords[coords.length - 1].x.toFixed(1)} 148 L${coords[0].x.toFixed(1)} 148 Z`
+                : '';
+              return (
+                <>
+                  {areaPath && <path d={areaPath} fill="url(#rafiqSalesGrad)" />}
+                  {coords.length > 1 && <path d={linePath} fill="none" stroke="#f58228" strokeWidth="3" />}
+                  {coords.map((c, idx) => (
+                    <g key={idx}>
+                      <circle cx={c.x} cy={c.y} r="4.5" fill="#ffffff" stroke="#f58228" strokeWidth="2.5" />
+                      <text textAnchor="middle" x={c.x} y="175" fill="#708198" fontSize="11">{c.label}</text>
+                    </g>
+                  ))}
+                </>
+              );
+            })()}
+          </svg>
+        </div>
+
+        <div style={{ background: '#ffffff', border: '1px solid #dfe5ec', borderRadius: '13px', padding: '20px', boxShadow: '0 2px 3px rgba(18, 45, 73, 0.03)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ fontSize: '17px', fontWeight: 700, color: '#162840', margin: 0 }}>Sales by channel</h2>
+            <Link to="/operator" style={{ color: '#235a97', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>Report ↗</Link>
+          </div>
+          <div style={{ fontSize: '28px', fontWeight: 700, color: '#162840', letterSpacing: '-0.8px', margin: '10px 0 2px', fontVariantNumeric: 'tabular-nums' }}>
+            Rs. {totalTodaySales.toLocaleString()}
+          </div>
+          <div style={{ fontSize: '13px', color: '#63748a', marginBottom: '16px' }}>Today • {today?.salesCount || 0} invoices</div>
+
+          <div style={{ marginBottom: '14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
+              <b style={{ color: '#162840' }}>Counter</b>
+              <span style={{ fontVariantNumeric: 'tabular-nums' }}><b>{counterAmt.toLocaleString()}</b> <span style={{ color: '#63748a', marginLeft: '6px' }}>{counterPct}%</span></span>
+            </div>
+            <div style={{ height: '8px', borderRadius: '5px', background: '#edf1f6', overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${counterPct}%`, background: '#23466d' }} />
+            </div>
+          </div>
+
+          <div style={{ marginBottom: '18px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
+              <b style={{ color: '#162840' }}>Van delivery</b>
+              <span style={{ fontVariantNumeric: 'tabular-nums' }}><b>{vanAmt.toLocaleString()}</b> <span style={{ color: '#63748a', marginLeft: '6px' }}>{vanPct}%</span></span>
+            </div>
+            <div style={{ height: '8px', borderRadius: '5px', background: '#edf1f6', overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${vanPct}%`, background: '#ff892e' }} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <Link to="/products" style={{ background: '#fff1dd', color: '#96500c', padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}>
+              {shortageCount} shortage{shortageCount === 1 ? '' : 's'} →
+            </Link>
+            <Link to="/operator" style={{ color: '#235a97', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>
+              {overall?.pendingOrdersCount || 0} orders pending
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Reference-Matched Recent Sales Table */}
+      <div style={{ background: '#ffffff', border: '1px solid #dfe5ec', borderRadius: '13px', boxShadow: '0 2px 3px rgba(18, 45, 73, 0.03)', overflow: 'hidden', marginBottom: '22px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid #edf0f4' }}>
+          <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#162840', margin: 0 }}>Recent sales</h2>
+          <Link to="/sales" style={{ color: '#235a97', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>View all →</Link>
+        </div>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', whiteSpace: 'nowrap' }}>
+            <thead>
+              <tr style={{ background: '#f7f9fc', color: '#586a80', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.6px', textAlign: 'left' }}>
+                <th style={{ padding: '12px 18px', borderBottom: '1px solid #edf0f4' }}>Invoice</th>
+                <th style={{ padding: '12px 18px', borderBottom: '1px solid #edf0f4' }}>Customer</th>
+                <th style={{ padding: '12px 18px', borderBottom: '1px solid #edf0f4' }}>Channel</th>
+                <th style={{ padding: '12px 18px', borderBottom: '1px solid #edf0f4' }}>Payment</th>
+                <th style={{ padding: '12px 18px', borderBottom: '1px solid #edf0f4', textAlign: 'right' }}>Total (Rs.)</th>
+                <th style={{ padding: '12px 18px', borderBottom: '1px solid #edf0f4' }}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(recentSales || []).length === 0 ? (
+                <tr><td colSpan={6} style={{ padding: '18px', textAlign: 'center', color: '#63748a' }}>No sales recorded yet.</td></tr>
+              ) : (
+                (recentSales || []).slice(0, 6).map((s: any) => {
+                  const isCredit = Number(s.remainingBalance || 0) > 0;
+                  return (
+                    <tr key={s.id} style={{ borderBottom: '1px solid #edf0f4' }}>
+                      <td style={{ padding: '12px 18px', fontWeight: 600, color: '#162840' }}>{s.invoiceNumber}</td>
+                      <td style={{ padding: '12px 18px' }}>{s.customer?.shopName || 'Walk-in'}</td>
+                      <td style={{ padding: '12px 18px' }}>{s.saleType === 'COUNTER' ? 'Counter' : 'Van'}</td>
+                      <td style={{ padding: '12px 18px' }}>{s.paymentMethod || 'CASH'}</td>
+                      <td style={{ padding: '12px 18px', textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                        {Number(s.netAmount || 0).toLocaleString()}
+                      </td>
+                      <td style={{ padding: '12px 18px' }}>
+                        <span style={{
+                          padding: '4px 8px',
+                          borderRadius: '6px',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          background: isCredit ? '#fff1dd' : '#e6f7f1',
+                          color: isCredit ? '#96500c' : '#067255',
+                        }}>
+                          {isCredit ? 'Credit' : 'Paid'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Detailed Secondary Financial Metrics (All Existing Metrics Preserved) */}
       <div className="stat-grid">
-        <div className="stat-card amber">
+        <div className="stat-card">
           <div className="stat-label">Today's Total Sales</div>
           <div className="stat-value">Rs. {Number(today?.totalSales || 0).toLocaleString()}</div>
           <div className="stat-sub">
-            <TrendingUp size={14} color="#d97706" /> {today?.salesCount || 0} completed transactions
+            <TrendingUp size={13} color="#d97706" /> {today?.salesCount || 0} completed transactions
           </div>
         </div>
 
-        <div className="stat-card emerald" style={{ borderLeft: '4px solid #059669' }}>
-          <div className="stat-label">Counter Cash Received (کاؤنٹر نقد وصولی)</div>
+        <div className="stat-card">
+          <div className="stat-label">Counter Cash Received</div>
           <div className="stat-value" style={{ color: '#059669' }}>
             Rs. {Number(today?.counterCashReceived || 0).toLocaleString()}
           </div>
           <div className="stat-sub" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
-            <span><Store size={14} color="#059669" /> {today?.counterSalesCount || 0} Bills</span>
-            <span style={{ color: '#047857', fontWeight: 600 }}>
-              Sale: Rs. {Number(today?.counterSaleCash || 0).toLocaleString()} | Khata: Rs. {Number(today?.counterRecoveryCash || 0).toLocaleString()}
+            <span><Store size={13} color="#059669" /> {today?.counterSalesCount || 0} Bills</span>
+            <span style={{ color: '#475569', fontWeight: 500 }}>
+              Sale: Rs. {Number(today?.counterSaleCash || 0).toLocaleString()} • Khata: Rs. {Number(today?.counterRecoveryCash || 0).toLocaleString()}
             </span>
           </div>
         </div>
 
-        <div className="stat-card purple" style={{ borderLeft: '4px solid #7c3aed' }}>
-          <div className="stat-label">Van Cash Received (وین سپلائی نقد وصولی)</div>
-          <div className="stat-value" style={{ color: '#7c3aed' }}>
+        <div className="stat-card">
+          <div className="stat-label">Van Cash Received</div>
+          <div className="stat-value" style={{ color: '#0f172a' }}>
             Rs. {Number(today?.vanCashReceived || 0).toLocaleString()}
           </div>
           <div className="stat-sub" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
@@ -233,13 +416,13 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         <div className="stat-card emerald" style={{ borderLeft: '4px solid #10b981' }}>
-          <div className="stat-label">Total Cash Received Today (کُل نقد وصولی)</div>
-          <div className="stat-value">Rs. {Number(today?.cashReceived || 0).toLocaleString()}</div>
-          <div className="stat-sub" style={{ fontSize: '0.72rem', color: '#475569' }}>
-            کاؤنٹر: <b>Rs. {Number(today?.counterCashReceived || 0).toLocaleString()}</b> | وین: <b>Rs. {Number(today?.vanCashReceived || 0).toLocaleString()}</b>
+          <div className="stat-label">Total Cash Received Today</div>
+          <div className="stat-value" style={{ fontVariantNumeric: 'tabular-nums' }}>Rs. {Number(today?.cashReceived || 0).toLocaleString()}</div>
+          <div className="stat-sub" style={{ fontSize: '0.72rem', color: '#475569', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
+            <span>Counter: <b>Rs. {Number(today?.counterCashReceived || 0).toLocaleString()}</b> • Van: <b>Rs. {Number(today?.vanCashReceived || 0).toLocaleString()}</b></span>
             {Number((today as any)?.supplierDisbursements || 0) > 0 && (
-              <span style={{ display: 'block', color: '#b91c1c', marginTop: '2px', fontWeight: 600 }}>
-                ادائیگی سپلائرز: Rs. {Number((today as any)?.supplierDisbursements || 0).toLocaleString()} | خالص بچت: Rs. {Number((today as any)?.netCashInHand || 0).toLocaleString()}
+              <span style={{ color: '#b91c1c', fontWeight: 600 }}>
+                Supplier Pay: Rs. {Number((today as any)?.supplierDisbursements || 0).toLocaleString()} • Net: Rs. {Number((today as any)?.netCashInHand || 0).toLocaleString()}
               </span>
             )}
           </div>
@@ -261,9 +444,9 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="stat-card rose" style={{ borderLeft: '4px solid #f43f5e', backgroundColor: '#fff1f2' }}>
-          <div className="stat-label" style={{ fontWeight: 800, color: '#9f1239' }}>Today's Daily Expenses (آج کے اخراجات)</div>
-          <div className="stat-value" style={{ color: '#e11d48' }}>
+        <div className="stat-card rose">
+          <div className="stat-label">Today's Daily Expenses</div>
+          <div className="stat-value" style={{ color: '#e11d48', fontVariantNumeric: 'tabular-nums' }}>
             Rs. {Number(today?.totalExpenses || 0).toLocaleString()}
           </div>
           <div className="stat-sub" style={{ fontSize: '0.72rem', color: '#be123c', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -426,6 +609,9 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Universal Search */}
+      <UniversalSearchBar title="Universal Search (تمام ریکارڈ تلاش کریں)" />
 
       {/* POS DASHBOARD NAVIGATION SECTIONS (Matching Mobile & Vyapar App Architecture) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px', marginBottom: '24px' }}>
@@ -915,19 +1101,23 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => exportStockAlertsPDF([
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <ExportDropdown
+                label="Download Alerts"
+                variant="outline"
+                onExportPDF={() => exportStockAlertsPDF([
                   ...(alerts?.outOfStockProducts || []),
                   ...(alerts?.lowStockProducts || [])
                 ], 'ADMIN CRITICAL REORDER ALERTS')}
-                className="btn btn-secondary btn-sm"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
-                title="Download / Print PDF of Minimum Stock Items"
-              >
-                <FileDown size={14} /> Download PDF
-              </button>
+                onExportExcel={() => exportDatasetToExcel(buildStockAlertsDataset([
+                  ...(alerts?.outOfStockProducts || []),
+                  ...(alerts?.lowStockProducts || [])
+                ], 'Admin Critical Reorder Alerts'))}
+                onExportWord={() => exportDatasetToWord(buildStockAlertsDataset([
+                  ...(alerts?.outOfStockProducts || []),
+                  ...(alerts?.lowStockProducts || [])
+                ], 'Admin Critical Reorder Alerts'))}
+              />
               <Link to="/purchases" className="btn btn-primary btn-sm" style={{ backgroundColor: '#dc2626', borderColor: '#dc2626', fontWeight: 700 }}>
                 + Record Purchase Inward
               </Link>

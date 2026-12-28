@@ -1,3 +1,5 @@
+import '../rafiq-workspace.css';
+import { ProductScanner, useScannerEnabled } from '../components/ProductScanner';
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
@@ -5,6 +7,9 @@ import { Supplier, Product } from '../types';
 import { ShoppingBag, Plus, Calendar, Trash2, AlertCircle, CheckCircle, Building2, Eye, Printer, FileText, Search, RefreshCw, Download, Percent, Gift, Check, RotateCcw, Edit } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { exportPurchasesPDF } from '../utils/pdfExportUtils';
+import { buildPurchasesDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
 import { SearchableProductSelect } from '../components/SearchableProductSelect';
 import { extractJsonTag, removeJsonTag } from '../utils/tagUtils';
 
@@ -22,6 +27,8 @@ export const PurchasesPage: React.FC = () => {
   const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null);
   const [purchases, setPurchases] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [scanPending, setScanPending] = useState(false);
+  const scannerEnabled = useScannerEnabled();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -289,26 +296,37 @@ export const PurchasesPage: React.FC = () => {
     }
   };
 
-  const addItemRow = () => {
-    setItems([...items, { productId: '', quantity: 1, unitCost: 0, unitType: 'PRIMARY', discount: 0, discountPercent: 0, discountType: 'FLAT', focQuantity: 0, schemeNotes: '', showFoc: false }]);
+  const emptyRow = (): typeof items[number] => ({
+    productId: '', quantity: 1, unitCost: 0, unitType: 'PRIMARY', discount: 0,
+    discountPercent: 0, discountType: 'FLAT', focQuantity: 0, schemeNotes: '', showFoc: false,
+  });
+
+  const addItemRow = () => setItems(prev => [...prev, emptyRow()]);
+
+  const selectProduct = (row: typeof items[number], prod: Product): typeof items[number] => {
+    const conv = Number(prod.conversionFactor) || 1;
+    const primary = !!(prod.primaryUnit || prod.primaryUnitId) && conv > 1;
+    return { ...row, productId: prod.id, unitType: primary ? 'PRIMARY' : 'SECONDARY',
+      unitCost: primary ? Math.round(Number(prod.purchasePrice) * conv * 100) / 100 : Number(prod.purchasePrice || 0) };
+  };
+
+  const scanPurchase = (prod: Product) => {
+    setProducts(prev => prev.some(p => p.id === prod.id) ? prev : [prod, ...prev]);
+    setItems(prev => {
+      const index = prev.findIndex(row => row.productId === prod.id);
+      if (index >= 0) return prev.map((row, i) => i === index
+        ? { ...row, quantity: (Number(row.quantity) || 0) + 1 } : row);
+      const blank = prev.findIndex(row => !row.productId);
+      if (blank < 0) return [...prev, selectProduct(emptyRow(), prod)];
+      return prev.map((row, i) => i === blank ? selectProduct(row, prod) : row);
+    });
   };
 
   const updateItem = (index: number, field: string, value: any) => {
     const updated = [...items];
     if (field === 'productId') {
       const prod = products.find((p) => p.id === value);
-      updated[index].productId = value;
-      if (prod) {
-        const conv = Number(prod.conversionFactor) || 1;
-        const hasPrimary = (!!prod.primaryUnit || !!prod.primaryUnitId) && conv > 1;
-        if (hasPrimary) {
-          updated[index].unitType = 'PRIMARY';
-          updated[index].unitCost = Math.round(Number(prod.purchasePrice) * conv * 100) / 100;
-        } else {
-          updated[index].unitType = 'SECONDARY';
-          updated[index].unitCost = Number(prod.purchasePrice || 0);
-        }
-      }
+      updated[index] = prod ? selectProduct(updated[index], prod) : { ...updated[index], productId: value };
     } else if (field === 'unitType') {
       const prod = products.find((p) => p.id === updated[index].productId);
       const conv = Number(prod?.conversionFactor) || 1;
@@ -595,8 +613,8 @@ export const PurchasesPage: React.FC = () => {
   };
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+    <div data-rf-view="PurchasesPage">
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
         <div>
           <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>Purchase & Inward Goods (Maal Inward)</h1>
           <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
@@ -661,7 +679,7 @@ export const PurchasesPage: React.FC = () => {
       )}
 
       {/* Filter and Action Bar */}
-      <div style={{
+      <div data-rf-part="toolbar" style={{
         display: 'flex',
         flexWrap: 'wrap',
         gap: '12px',
@@ -750,24 +768,15 @@ export const PurchasesPage: React.FC = () => {
           </button>
         </div>
 
-        {/* Download PDF Button */}
+        {/* Download Multi-Format Dropdown */}
         <div>
-          <button
-            onClick={() => exportPurchasesPDF(purchases, 'Purchases & Inward Register')}
-            className="btn btn-outline"
-            style={{
-              height: '38px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontWeight: 700,
-              color: '#0284c7',
-              borderColor: '#38bdf8',
-              backgroundColor: '#f0f9ff'
-            }}
-          >
-            <Download size={16} /> Download PDF ({purchases.length})
-          </button>
+          <ExportDropdown
+            label={`Download (${purchases.length})`}
+            disabled={purchases.length === 0}
+            onExportPDF={() => exportPurchasesPDF(purchases, 'Purchases & Inward Register')}
+            onExportExcel={() => exportDatasetToExcel(buildPurchasesDataset(purchases, 'Purchases & Inward Register'))}
+            onExportWord={() => exportDatasetToWord(buildPurchasesDataset(purchases, 'Purchases & Inward Register'))}
+          />
         </div>
       </div>
 
@@ -1099,6 +1108,8 @@ export const PurchasesPage: React.FC = () => {
                     <Plus size={14} /> + Naya Product / Item Add Karein
                   </button>
                 </div>
+                {scannerEnabled && <ProductScanner label="Scan purchase · مال شامل کریں"
+                  products={products} onProduct={scanPurchase} onBusy={setScanPending} />}
                 {items.map((it, idx) => {
                   const prod = products.find((p) => p.id === it.productId);
                   const conv = Number(prod?.conversionFactor) || 1;
@@ -1107,17 +1118,23 @@ export const PurchasesPage: React.FC = () => {
                   const primarySymbol = prod?.primaryUnit?.symbol || 'Ctn';
                   const secSymbol = prod?.unit?.symbol || 'Pcs';
                   const totalPieces = isPrimary ? (Number(it.quantity) || 0) * conv : (Number(it.quantity) || 0);
-                  const pieceRate = isPrimary ? (conv > 0 ? (Number(it.unitCost) || 0) / conv : 0) : (Number(it.unitCost) || 0);
                   const grossTotal = (Number(it.quantity) || 0) * (Number(it.unitCost) || 0);
                   const lineDisc = it.discountType === 'PERCENT'
                     ? (grossTotal * (Number(it.discountPercent) || 0) / 100)
                     : (Number(it.discount) || 0);
                   const rowNetTotal = Math.max(0, grossTotal - lineDisc);
+                  const billDiscountFactor = itemsSubtotal > 0 && calculatedBillDiscount > 0
+                    ? Math.max(0, (itemsSubtotal - calculatedBillDiscount) / itemsSubtotal)
+                    : 1;
+                  const netAfterBillDisc = rowNetTotal * billDiscountFactor;
+                  const effectiveUnitRate = (Number(it.quantity) || 0) > 0 ? netAfterBillDisc / (Number(it.quantity) || 1) : (Number(it.unitCost) || 0);
+                  const pieceRate = isPrimary ? (conv > 0 ? effectiveUnitRate / conv : 0) : effectiveUnitRate;
 
-                  // Cost comparison
+                  // Cost comparison using net post-discount effective cost per base unit
                   const currentBaseCost = Number(prod?.purchasePrice || 0);
-                  const enteredBaseCost = isPrimary ? (conv > 0 ? (Number(it.unitCost) || 0) / conv : 0) : (Number(it.unitCost) || 0);
+                  const enteredBaseCost = Math.round(pieceRate * 10000) / 10000;
                   const costDiff = enteredBaseCost - currentBaseCost;
+                  const hasAnyDiscount = lineDisc > 0 || calculatedBillDiscount > 0;
 
                   return (
                     <div
@@ -1130,7 +1147,7 @@ export const PurchasesPage: React.FC = () => {
                         marginBottom: '10px'
                       }}
                     >
-                      <div style={{
+                      <div data-rf-part="item" style={{
                         display: 'grid',
                         gridTemplateColumns: 'minmax(200px, 2fr) minmax(120px, 1.2fr) minmax(80px, 0.8fr) minmax(100px, 1fr) minmax(130px, 1.3fr) auto',
                         gap: '10px',
@@ -1450,12 +1467,17 @@ export const PurchasesPage: React.FC = () => {
                               <span>
                                 <b>{it.quantity || 0} {primarySymbol}</b> = <b style={{ color: '#0284c7' }}>{totalPieces} Total {secSymbol}</b> stock mein jama honge{' '}
                                 <span style={{ color: '#16a34a', fontWeight: 700 }}>
-                                  (@ Rs. {(Math.round(pieceRate * 100) / 100).toLocaleString()} / {secSymbol})
+                                  (Effective Cost: Rs. {(Math.round(pieceRate * 100) / 100).toLocaleString()} / {secSymbol}{hasAnyDiscount ? ' after discount' : ''})
                                 </span>
                               </span>
                             ) : (
                               <span>
                                 <b>{it.quantity || 0} {secSymbol}</b> stock mein jama honge
+                                {hasAnyDiscount && (
+                                  <span style={{ color: '#16a34a', fontWeight: 700 }}>
+                                    {' '}(Effective Cost: Rs. {(Math.round(pieceRate * 100) / 100).toLocaleString()} / {secSymbol} after discount)
+                                  </span>
+                                )}
                                 {hasPrimary && conv > 0 && (
                                   <span> (= {(Math.round(((it.quantity || 0) / conv) * 100) / 100)} {primarySymbol})</span>
                                 )}
@@ -1478,6 +1500,27 @@ export const PurchasesPage: React.FC = () => {
                                 </span>
                               )
                             )}
+                            {/* Negative Stock Reconciliation Preview */}
+                            {(() => {
+                              const prevStk = Number(prod?.currentStock || 0);
+                              if (prevStk >= 0) return null;
+                              const incomingBase = Number(totalPieces || 0);
+                              const shortageCleared = Math.min(Math.abs(prevStk), incomingBase);
+                              const finalStk = Math.round((prevStk + incomingBase) * 100) / 100;
+                              return (
+                                <span style={{
+                                  color: '#991b1b',
+                                  backgroundColor: '#fef2f2',
+                                  border: '1px solid #fca5a5',
+                                  padding: '2px 7px',
+                                  borderRadius: '4px',
+                                  fontSize: '0.71rem',
+                                  fontWeight: 700,
+                                }}>
+                                  Prev Stock: {prevStk} | Incoming: {incomingBase} | Shortage Cleared: {shortageCleared} | Final Available: {finalStk} {secSymbol}
+                                </span>
+                              );
+                            })()}
                           </div>
                           <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.84rem' }}>
                             {lineDisc > 0 && (
@@ -1638,7 +1681,7 @@ export const PurchasesPage: React.FC = () => {
                 <button type="button" onClick={() => { setShowModal(false); resetPurchaseForm(); }} className="btn btn-outline">
                   Cancel
                 </button>
-                <button type="submit" disabled={submitting} className="btn btn-primary">
+                <button type="submit" disabled={submitting || scanPending} className="btn btn-primary">
                   {submitting
                     ? 'Saving...'
                     : editingPurchaseId

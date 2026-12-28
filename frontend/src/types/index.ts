@@ -24,6 +24,8 @@ export interface Unit {
 }
 
 export interface Product {
+  barcode?: string;
+  qrCode?: string;
   id: string;
   name: string;
   sku: string;
@@ -127,6 +129,7 @@ export interface Sale {
   netAmount: string | number;
   receivedAmount: string | number;
   remainingBalance: string | number;
+  currentOutstanding?: number;
   grossProfit?: string | number;
   paymentMethod: 'CASH' | 'BANK_TRANSFER' | 'CHEQUE' | 'ONLINE' | 'SPLIT';
   status: 'COMPLETED' | 'PENDING_APPROVAL' | 'CANCELLED';

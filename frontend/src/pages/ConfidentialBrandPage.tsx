@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import { 
@@ -678,9 +679,9 @@ export const ConfidentialBrandPage: React.FC = () => {
 
   // Unlocked Vault View
   return (
-    <div style={{ padding: '4px' }}>
+    <div data-rf-view="ConfidentialBrandPage" style={{ padding: '4px' }}>
       {/* Top Banner */}
-      <div style={{ backgroundColor: '#450a0a', border: '1px solid #7f1d1d', borderRadius: '12px', padding: '16px 20px', color: '#fee2e2', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div data-rf-part="heading" style={{ backgroundColor: '#450a0a', border: '1px solid #7f1d1d', borderRadius: '12px', padding: '16px 20px', color: '#fee2e2', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <ShieldAlert size={28} color="#ef4444" />
           <div>
@@ -754,7 +755,7 @@ export const ConfidentialBrandPage: React.FC = () => {
       )}
 
       {/* Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', marginBottom: '20px' }}>
+      <div data-rf-part="tabs" style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', marginBottom: '20px' }}>
         {[
           { key: 'products', label: 'Private Products & Formulas', icon: Package },
           { key: 'purchases', label: 'Private Raw Inward Purchases', icon: ShoppingBag },

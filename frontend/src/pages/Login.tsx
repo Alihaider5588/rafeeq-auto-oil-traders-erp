@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -49,7 +50,7 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div style={{
+    <div data-rf-view="Login" style={{
       minHeight: '100dvh',
       display: 'flex',
       alignItems: 'center',

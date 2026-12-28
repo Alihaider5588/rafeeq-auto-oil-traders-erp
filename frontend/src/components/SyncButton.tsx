@@ -198,30 +198,31 @@ export const SyncButton: React.FC = () => {
         {pending > 0 ? `${pending} زیر التواء (Pending)` : 'لوکل سنک (Synced)'}
       </span>
 
-      {/* 3. Prominent Manual "Sync Now" Button */}
+      {/* 3. Compact Manual "Sync Now" Button (zero clipping on 390px mobile) */}
       <button
         type="button"
         onClick={handleTriggerSync}
         disabled={syncing}
         style={{
-          backgroundColor: '#0284c7',
+          backgroundColor: '#0f172a',
           color: '#ffffff',
-          border: '1px solid #0369a1',
-          fontSize: '0.74rem',
-          fontWeight: 800,
-          padding: '4px 12px',
-          borderRadius: '7px',
+          border: '1px solid #0f172a',
+          fontSize: '0.73rem',
+          fontWeight: 600,
+          padding: '4px 10px',
+          borderRadius: '6px',
           display: 'inline-flex',
           alignItems: 'center',
-          gap: '6px',
+          gap: '5px',
           cursor: syncing ? 'wait' : 'pointer',
-          boxShadow: '0 1px 3px rgba(2, 132, 199, 0.3)',
-          transition: 'all 0.2s ease',
+          whiteSpace: 'nowrap',
+          maxWidth: '100%',
+          transition: 'all 0.15s ease',
         }}
-        title={`کلاؤڈ سے تازہ ترین ڈیٹا حاصل کریں اور لوکل بلز آن لائن بھیجیں۔ آخری سنک: ${formatLastSync(status.lastSyncTime)}`}
+        title={`Sync latest data with cloud. Last sync: ${formatLastSync(status.lastSyncTime)}`}
       >
-        <RefreshCw size={12} style={{ animation: syncing ? 'spin 1s linear infinite' : 'none' }} />
-        <span>{syncing ? 'سنک ہو رہا ہے...' : '🔄 Sync Now (ابھی سنک کریں)'}</span>
+        <RefreshCw size={12} style={{ animation: syncing ? 'spin 1s linear infinite' : 'none', flexShrink: 0 }} />
+        <span>{syncing ? 'Syncing...' : 'Sync Now'}</span>
       </button>
 
       {/* 4. Notification Toast */}

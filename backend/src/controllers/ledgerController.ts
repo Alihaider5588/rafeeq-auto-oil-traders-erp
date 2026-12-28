@@ -1,3 +1,4 @@
+import { cashActivity } from '../utils/cashActivity';
 import { Response } from 'express';
 import { z } from 'zod';
 import prisma from '../utils/prisma';
@@ -1326,16 +1327,7 @@ export const getTodayLedgerSummary = async (req: AuthenticatedRequest, res: Resp
       suppDebitsAgg,
       suppCreditsAdjAgg
     ] = await Promise.all([
-      prisma.payment.findMany({
-        where: {
-          paymentDate: { gte: startOfToday, lte: endOfToday },
-        },
-        include: {
-          customer: { select: { id: true, shopName: true, ownerName: true, phone: true, currentReceivable: true } },
-          supplier: { select: { id: true, companyName: true, contactPerson: true, phone: true, currentPayable: true } },
-        },
-        orderBy: { paymentDate: 'desc' },
-      }),
+      cashActivity(startOfToday, endOfToday),
       // All Customer ledger entries today (sales, payments, adjustments)
       prisma.customerLedger.findMany({
         where: {
@@ -1379,7 +1371,10 @@ export const getTodayLedgerSummary = async (req: AuthenticatedRequest, res: Resp
           date: { gte: startOfToday, lte: endOfToday },
           debit: { gt: 0 },
           transactionType: { in: ['ADJUSTMENT', 'CUSTOMER_PAYMENT'] },
-          description: { contains: 'Cash Out' },
+          OR: [
+            { description: { contains: 'Cash Out' } },
+            { description: { startsWith: 'Cash Refund given for ' } },
+          ],
         },
         _sum: { debit: true },
         _count: { id: true },

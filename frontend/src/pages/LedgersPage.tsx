@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState, useMemo } from 'react';
 import api from '../services/api';
 import { Customer, Supplier, LedgerEntry, DualPartner } from '../types';
@@ -33,6 +34,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { exportConsolidatedAllPartyBalancesPDF, exportSingleLedgerStatementPDF } from '../utils/pdfExportUtils';
+import { buildConsolidatedBalancesDataset, buildSingleLedgerDataset } from '../utils/allExports';
+import { exportDailyCashFlowPDF, buildDailyCashFlowDataset } from '../utils/dailyReportsPdf';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
 import { playPrintSound } from '../utils/soundEffects';
 import { printReceiptElement } from '../utils/printReceiptHelper';
 import { usePrintFieldVisibility } from '../utils/printFieldConfig';
@@ -839,8 +844,8 @@ export const LedgersPage: React.FC = () => {
   }, [todaySummary, historyTypeFilter, historySearch]);
 
   return (
-    <div>
-      <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+    <div data-rf-view="LedgersPage">
+      <div data-rf-part="heading" className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>Account Ledgers & Collections</h1>
           <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
@@ -849,25 +854,20 @@ export const LedgersPage: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {/* 1. All Parties Summary PDF (Lena/Dena) */}
-          <button
-            type="button"
-            onClick={handleDownloadAllBalancesPDF}
-            className="btn btn-outline"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontWeight: 800,
-              color: '#047857',
-              borderColor: '#6ee7b7',
-              backgroundColor: '#ecfdf5',
-              fontSize: '0.84rem'
+          {/* 1. All Parties Summary Multi-Format Export (Lena/Dena) */}
+          <ExportDropdown
+            label="All Parties Balances"
+            variant="success"
+            onExportPDF={handleDownloadAllBalancesPDF}
+            onExportExcel={async () => {
+              const [cRes, sRes] = await Promise.all([api.get('/partners/customers'), api.get('/partners/suppliers')]);
+              return exportDatasetToExcel(buildConsolidatedBalancesDataset(cRes.data.customers || customers, sRes.data.suppliers || suppliers));
             }}
-            title="Download consolidated all-parties customer receivables & supplier payables PDF"
-          >
-            <Download size={15} /> All Parties Balances PDF (لینا / دینا سمری)
-          </button>
+            onExportWord={async () => {
+              const [cRes, sRes] = await Promise.all([api.get('/partners/customers'), api.get('/partners/suppliers')]);
+              return exportDatasetToWord(buildConsolidatedBalancesDataset(cRes.data.customers || customers, sRes.data.suppliers || suppliers));
+            }}
+          />
 
           <button
             type="button"
@@ -896,25 +896,26 @@ export const LedgersPage: React.FC = () => {
                 </button>
               )}
 
-              {/* Single Party Ledger PDF Download Button */}
-              <button
-                type="button"
-                onClick={handleDownloadStatementPDF}
-                className="btn btn-outline"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontWeight: 700,
-                  color: '#1d4ed8',
-                  borderColor: '#93c5fd',
-                  backgroundColor: '#eff6ff',
-                  fontSize: '0.84rem'
+              {/* Single Party Ledger Multi-Format Export */}
+              <ExportDropdown
+                label="Download Statement"
+                variant="outline"
+                onExportPDF={handleDownloadStatementPDF}
+                onExportExcel={() => {
+                  const partyName = activeTab === 'CUSTOMERS' ? selectedCustomer?.shopName || 'Customer' : activeTab === 'SUPPLIERS' ? selectedSupplier?.companyName || 'Supplier' : selectedDualPartner?.name || 'Dual Partner';
+                  const partyType = activeTab === 'CUSTOMERS' ? 'CUSTOMER' : activeTab === 'SUPPLIERS' ? 'SUPPLIER' : 'DUAL_PARTNER';
+                  const phone = activeTab === 'CUSTOMERS' ? selectedCustomer?.phone || '' : activeTab === 'SUPPLIERS' ? selectedSupplier?.phone || '' : selectedDualPartner?.phone || '';
+                  const curBal = Number(activeTab === 'CUSTOMERS' ? entitySummary?.currentReceivable : activeTab === 'SUPPLIERS' ? entitySummary?.currentPayable : entitySummary?.netMutualBalance || 0);
+                  return exportDatasetToExcel(buildSingleLedgerDataset(partyName, partyType, phone, filteredLedgerEntries, curBal));
                 }}
-                title="Download single party ledger statement as clean PDF"
-              >
-                <Download size={15} /> Statement PDF
-              </button>
+                onExportWord={() => {
+                  const partyName = activeTab === 'CUSTOMERS' ? selectedCustomer?.shopName || 'Customer' : activeTab === 'SUPPLIERS' ? selectedSupplier?.companyName || 'Supplier' : selectedDualPartner?.name || 'Dual Partner';
+                  const partyType = activeTab === 'CUSTOMERS' ? 'CUSTOMER' : activeTab === 'SUPPLIERS' ? 'SUPPLIER' : 'DUAL_PARTNER';
+                  const phone = activeTab === 'CUSTOMERS' ? selectedCustomer?.phone || '' : activeTab === 'SUPPLIERS' ? selectedSupplier?.phone || '' : selectedDualPartner?.phone || '';
+                  const curBal = Number(activeTab === 'CUSTOMERS' ? entitySummary?.currentReceivable : activeTab === 'SUPPLIERS' ? entitySummary?.currentPayable : entitySummary?.netMutualBalance || 0);
+                  return exportDatasetToWord(buildSingleLedgerDataset(partyName, partyType, phone, filteredLedgerEntries, curBal));
+                }}
+              />
 
               <button
                 type="button"
@@ -974,7 +975,7 @@ export const LedgersPage: React.FC = () => {
       )}
 
       {/* Today's Ledger Financial Summary Banner (آج کی کل وصولی اور ادائیگی) */}
-      <div className="card no-print" style={{
+      <div data-rf-part="ledger" className="card no-print" style={{
         marginBottom: '20px',
         padding: '16px 20px',
         background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
@@ -1091,10 +1092,18 @@ export const LedgersPage: React.FC = () => {
               </button>
             </div>
           )}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <ExportDropdown
+              label="Download"
+              onExportPDF={() => exportDailyCashFlowPDF(todaySummary, todaySummary?.recentTransactions || [], 'ALL TODAY TRANSACTIONS')}
+              onExportExcel={() => exportDatasetToExcel(buildDailyCashFlowDataset(todaySummary, todaySummary?.recentTransactions || [], 'ALL TODAY TRANSACTIONS'))}
+              onExportWord={() => exportDatasetToWord(buildDailyCashFlowDataset(todaySummary, todaySummary?.recentTransactions || [], 'ALL TODAY TRANSACTIONS'))}
+            />
+          </div>
         </div>
 
         {/* Counter Cash vs Van Cash Breakdown Section */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', marginBottom: '14px' }}>
+        <div data-rf-part="channels" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', marginBottom: '14px' }}>
           {/* Box 1: Counter Cash */}
           <div style={{
             backgroundColor: '#f0fdf4',
@@ -1173,7 +1182,7 @@ export const LedgersPage: React.FC = () => {
         </div>
 
         {/* 3 Grand Metric Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+        <div data-rf-part="balances" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
           {/* Card 1: Today Received (Cash In) */}
           <div style={{
             backgroundColor: '#ffffff',
@@ -1257,7 +1266,7 @@ export const LedgersPage: React.FC = () => {
       </div>
 
       {/* Tabs Navigation */}
-      <div className="no-print" style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
+      <div data-rf-part="tabs" className="no-print" style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
         <button
           type="button"
           onClick={() => setActiveTab('CUSTOMERS')}
@@ -1412,23 +1421,20 @@ export const LedgersPage: React.FC = () => {
                 </button>
               </div>
 
-              {/* PDF Export */}
-              <button
-                type="button"
-                onClick={handleDownloadAllBalancesPDF}
-                className="btn btn-outline"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontWeight: 800,
-                  color: '#047857',
-                  borderColor: '#6ee7b7',
-                  backgroundColor: '#ecfdf5',
+              {/* Consolidated Balances Multi-Format Export */}
+              <ExportDropdown
+                label="Download"
+                variant="success"
+                onExportPDF={handleDownloadAllBalancesPDF}
+                onExportExcel={async () => {
+                  const [cRes, sRes] = await Promise.all([api.get('/partners/customers'), api.get('/partners/suppliers')]);
+                  return exportDatasetToExcel(buildConsolidatedBalancesDataset(cRes.data.customers || customers, sRes.data.suppliers || suppliers));
                 }}
-              >
-                <Download size={15} /> پی ڈی ایف رپورٹ (PDF)
-              </button>
+                onExportWord={async () => {
+                  const [cRes, sRes] = await Promise.all([api.get('/partners/customers'), api.get('/partners/suppliers')]);
+                  return exportDatasetToWord(buildConsolidatedBalancesDataset(cRes.data.customers || customers, sRes.data.suppliers || suppliers));
+                }}
+              />
             </div>
           </div>
 
@@ -1749,6 +1755,24 @@ export const LedgersPage: React.FC = () => {
                   </button>
                 </div>
               )}
+              <ExportDropdown
+                label="Download"
+                onExportPDF={() => exportDailyCashFlowPDF(
+                  todaySummary,
+                  cashFlowHistoryList,
+                  `${historyTypeFilter}${historySearch.trim() ? ` | Search: "${historySearch.trim()}"` : ''}`
+                )}
+                onExportExcel={() => exportDatasetToExcel(buildDailyCashFlowDataset(
+                  todaySummary,
+                  cashFlowHistoryList,
+                  `${historyTypeFilter}${historySearch.trim() ? ` | Search: "${historySearch.trim()}"` : ''}`
+                ))}
+                onExportWord={() => exportDatasetToWord(buildDailyCashFlowDataset(
+                  todaySummary,
+                  cashFlowHistoryList,
+                  `${historyTypeFilter}${historySearch.trim() ? ` | Search: "${historySearch.trim()}"` : ''}`
+                ))}
+              />
             </div>
           </div>
 

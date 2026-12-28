@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
@@ -118,7 +119,7 @@ export const ReclaimedDrumPage: React.FC = () => {
   const totalStockValue = currentStock * saleRateNum;
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '10px 0 40px 0' }}>
+    <div data-rf-view="ReclaimedDrumPage" style={{ maxWidth: '1200px', margin: '0 auto', padding: '10px 0 40px 0' }}>
       {/* Notifications */}
       {successMsg && (
         <div style={{
@@ -158,7 +159,7 @@ export const ReclaimedDrumPage: React.FC = () => {
       )}
 
       {/* Header */}
-      <div style={{
+      <div data-rf-part="heading" style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -244,7 +245,7 @@ export const ReclaimedDrumPage: React.FC = () => {
       </div>
 
       {/* KPI Cards Grid */}
-      <div style={{
+      <div data-rf-part="metrics" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
         gap: '16px',
@@ -319,7 +320,7 @@ export const ReclaimedDrumPage: React.FC = () => {
       </div>
 
       {/* Main Grid: Rate Configuration & Fast POS Instructions */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px', marginBottom: '24px' }}>
+      <div data-rf-part="drums" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px', marginBottom: '24px' }}>
         {/* Rate Update Box */}
         <div className="card" style={{ padding: '22px', borderRadius: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>

@@ -1,21 +1,118 @@
+import { financialSales } from '../utils/financialSales';
+import { registerBalances, saleDateBound } from '../utils/registerBalances';
+import { cashActivity } from '../utils/cashActivity';
 import { Response } from 'express';
 import prisma from '../utils/prisma';
 import { AuthenticatedRequest } from '../middlewares/auth';
+import { invoiceBalances, netAfterReturns } from '../utils/invoiceBalances';
 import { OrderStatus } from '../types/enums';
+import type { Sale, SaleItem, SalesReturn, SalesReturnItem } from '@prisma/client';
+
+type ReportSale = Pick<Sale, 'notes' | 'netAmount' | 'customerId' | 'invoiceNumber' | 'receivedAmount'> & {
+  items: (Pick<SaleItem, 'productId' | 'quantity' | 'baseQuantity' | 'unitType' | 'totalPrice' | 'unitCost'> & {
+    product: { conversionFactor: unknown };
+  })[];
+  salesReturns: (Pick<SalesReturn, 'id' | 'totalRefund' | 'reason'> & {
+    items: Pick<SalesReturnItem, 'productId' | 'quantity' | 'totalRefund'>[];
+  })[];
+};
+
+// Reconstruct historical dispatches from the invoice, not today's product cost or pack size.
+function reportLines<T extends ReportSale>(sale: T) {
+  const bonuses: { productId: string; unitType: string; focQuantity: number; quantity: number }[] = [];
+  const tag = sale.notes?.match(/\[FOC_ITEMS:(\[.*?\])\](?=\s|$)/s);
+  if (tag) {
+    try {
+      const items = JSON.parse(tag[1]);
+      if (Array.isArray(items)) bonuses.push(...items.filter(item => item?.productId));
+    } catch { /* Ignore malformed legacy metadata. */ }
+  }
+  const returns = sale.salesReturns.flatMap(ret =>
+    Number(ret.totalRefund) > 0 ? ret.items.map(item => ({
+      ...item, restocked: !ret.reason?.startsWith('[CLAIM_META:')
+    })) : []);
+  const subtotal = sale.items.reduce((sum, item) => sum + Number(item.totalPrice), 0);
+  return sale.items.map((item: T['items'][number]) => {
+    const paid = Number(item.quantity);
+    const factor = Number(item.baseQuantity) > 0 && paid > 0
+      ? Number(item.baseQuantity) / paid
+      : item.unitType === 'PRIMARY' ? Number(item.product.conversionFactor) || 1 : 1;
+    const index = bonuses.findIndex(b => b.productId === item.productId &&
+      b.unitType === item.unitType && Number(b.quantity) === paid);
+    const bonus = index < 0 ? 0 : Number(bonuses.splice(index, 1)[0].focQuantity) || 0;
+    const quantity = paid + bonus;
+    const baseQuantity = quantity * factor;
+    // The return controller links a product to its first invoice line.
+    const matched = returns.filter(r => r.productId === item.productId);
+    for (const r of matched) returns.splice(returns.indexOf(r), 1);
+    const restocked = matched.reduce((sum, r) => sum + (r.restocked ? Number(r.quantity) : 0), 0);
+    const refund = matched.reduce((sum, r) => sum + Number(r.totalRefund), 0);
+    const revenue = (subtotal ? Number(item.totalPrice) * Number(sale.netAmount) / subtotal : 0) - refund;
+    const netUnits = baseQuantity - restocked * factor;
+    const cost = netUnits * Number(item.unitCost);
+    return { item, quantity, baseQuantity, netUnits, cost, revenue, profit: revenue - cost };
+  });
+}
 
 let cachedDashboard: { payload: any; expiry: number } | null = null;
 let cachedAiPredictions: { payload: any; expiry: number } | null = null;
 
 export const clearDashboardCache = (): void => {
   cachedDashboard = null;
+  cachedAiPredictions = null;
 };
 
 export const clearAiPredictionsCache = (): void => {
   cachedAiPredictions = null;
 };
 
+async function settledSales<T extends ReportSale>(salesRaw: T[], lte: Date) {
+  const balances = await invoiceBalances(salesRaw, lte);
+  return salesRaw.map((sale, i) => ({ ...sale, lines: reportLines(sale), ...balances[i] }));
+}
+
+// Use the same invoice calculations as the daily and profit reports.
+async function dashboardSales(month: Date, today: Date, end: Date) {
+  const bucket = () => ({ _count: { id: 0 }, _sum: { netAmount: 0, receivedAmount: 0, remainingBalance: 0, grossProfit: 0 } });
+  const todaySales = bucket(), todayCounterSales = bucket(), todayVanSales = bucket();
+  const allTimeCounterSales = bucket(), allTimeVanSales = bucket(), monthSales = bucket();
+  const products = new Map<string, { id: string; name: string; sku: string; quantitySold: number; totalRevenue: number; profit: number }>();
+  const recent = new Map<string, { netAmount: number; remainingBalance: number; grossProfit: number }>();
+  const [sales, register] = await Promise.all([financialSales(undefined, end), registerBalances(end)]);
+  const adjustments = new Map(register.map(row => [row.id, Number(row.adjustment)]));
+  for (const sale of sales) {
+    const netAmount = netAfterReturns(sale);
+    const remainingBalance = Math.max(0, netAmount - Number(sale.receivedAmount) + (adjustments.get(sale.id) || 0));
+    const lines = reportLines(sale);
+    const grossProfit = netAmount - lines.reduce((sum, line) => sum + line.cost, 0);
+    if (recent.size < 8) recent.set(sale.id, { netAmount, remainingBalance, grossProfit });
+    const counter = sale.saleType === 'COUNTER';
+    const groups = [counter ? allTimeCounterSales : allTimeVanSales];
+    if (sale.saleDate >= month) groups.push(monthSales);
+    if (sale.saleDate >= today) groups.push(todaySales, counter ? todayCounterSales : todayVanSales);
+    for (const group of groups) {
+      group._count.id++;
+      group._sum.netAmount += netAmount;
+      group._sum.remainingBalance += remainingBalance;
+      group._sum.receivedAmount += Number(sale.receivedAmount);
+      group._sum.grossProfit += grossProfit;
+    }
+    for (const { item, netUnits, revenue, profit } of lines) {
+      const id = item.productId;
+      const row = products.get(id) || { id, name: item.product.name, sku: item.product.sku, quantitySold: 0, totalRevenue: 0, profit: 0 };
+      row.quantitySold += netUnits;
+      row.totalRevenue += revenue;
+      row.profit += profit;
+      products.set(id, row);
+    }
+  }
+  const topSellingProducts = [...products.values()].sort((a, b) => b.quantitySold - a.quantitySold).slice(0, 5);
+  return { todaySales, todayCounterSales, todayVanSales, allTimeCounterSales, allTimeVanSales, monthSales, topSellingProducts, recent };
+}
+
 export const getDashboardStats = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+    res.setHeader('Cache-Control', 'no-store');
     if (cachedDashboard && Date.now() < cachedDashboard.expiry) {
       res.json(cachedDashboard.payload);
       return;
@@ -39,14 +136,11 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
 
     // Run parallel database queries for real data
     const [
-      todaySales,
-      todayCounterSales,
-      todayVanSales,
+      salesSummary,
       todayPurchases,
       todayPayments,
       todaySupplierPayments,
       todayExpenses,
-      monthSales,
       monthPurchases,
       allProducts,
       allCustomers,
@@ -54,41 +148,8 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
       pendingOrdersCount,
       recentSales,
       recentAuditLogs,
-      allTimeCounterSales,
-      allTimeVanSales,
     ] = await Promise.all([
-      // Today Sales (Combined)
-      prisma.sale.aggregate({
-        where: {
-          saleDate: { gte: startOfToday, lte: endOfToday },
-          status: OrderStatus.COMPLETED,
-        },
-        _sum: { netAmount: true, receivedAmount: true, remainingBalance: true, grossProfit: true },
-        _count: { id: true },
-      }),
-
-      // Today Counter Sales (Shop)
-      prisma.sale.aggregate({
-        where: {
-          saleDate: { gte: startOfToday, lte: endOfToday },
-          status: OrderStatus.COMPLETED,
-          saleType: 'COUNTER',
-        },
-        _sum: { netAmount: true, receivedAmount: true, remainingBalance: true, grossProfit: true },
-        _count: { id: true },
-      }),
-
-      // Today Van Sales (Field / Supply)
-      prisma.sale.aggregate({
-        where: {
-          saleDate: { gte: startOfToday, lte: endOfToday },
-          status: OrderStatus.COMPLETED,
-          saleType: { not: 'COUNTER' },
-        },
-        _sum: { netAmount: true, receivedAmount: true, remainingBalance: true, grossProfit: true },
-        _count: { id: true },
-      }),
-
+      dashboardSales(startOfMonth, startOfToday, endOfToday),
       // Today Purchases
       prisma.purchase.aggregate({
         where: { purchaseDate: { gte: startOfToday, lte: endOfToday } },
@@ -96,19 +157,7 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
         _count: { id: true },
       }),
 
-      // Today Customer Udhar Recovery Payments (collections from ledger - separated by Counter vs Van)
-      prisma.payment.findMany({
-        where: {
-          paymentDate: { gte: startOfToday, lte: endOfToday },
-          customerId: { not: null },
-          NOT: [
-            { receiptNumber: { startsWith: 'REC-POS-' } },
-            { notes: { startsWith: 'POS Received' } },
-          ],
-        },
-        select: { amount: true, notes: true },
-      }),
-
+      cashActivity(startOfToday, endOfToday),
       // Today Supplier Payments (disbursements / cash out from ledger)
       prisma.payment.aggregate({
         where: {
@@ -124,15 +173,6 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
           expenseDate: { gte: startOfToday, lte: endOfToday },
         },
         _sum: { amount: true },
-      }),
-
-      // Month Sales
-      prisma.sale.aggregate({
-        where: {
-          saleDate: { gte: startOfMonth },
-          status: OrderStatus.COMPLETED,
-        },
-        _sum: { netAmount: true, grossProfit: true },
       }),
 
       // Month Purchases
@@ -178,7 +218,7 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
       // Recent Sales
       prisma.sale.findMany({
         take: 8,
-        orderBy: { saleDate: 'desc' },
+        orderBy: [{ saleDate: 'desc' }, { id: 'desc' }],
         include: {
           customer: { select: { shopName: true } },
           salesman: { select: { fullName: true } },
@@ -192,19 +232,6 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
         include: { user: { select: { username: true, fullName: true, role: true } } },
       }),
 
-      // All-time Counter Sales (Shop)
-      prisma.sale.aggregate({
-        where: { status: OrderStatus.COMPLETED, saleType: 'COUNTER' },
-        _sum: { netAmount: true, receivedAmount: true, remainingBalance: true },
-        _count: { id: true },
-      }),
-
-      // All-time Van Sales (Field / Supply)
-      prisma.sale.aggregate({
-        where: { status: OrderStatus.COMPLETED, saleType: { not: 'COUNTER' } },
-        _sum: { netAmount: true, receivedAmount: true, remainingBalance: true },
-        _count: { id: true },
-      }),
     ]);
 
     // Calculate Stock Valuation & Inventory alerts
@@ -226,35 +253,18 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
       }
     });
 
-    // Top selling products (calculated from real sales)
-    const topSaleItems = await prisma.saleItem.groupBy({
-      by: ['productId'],
-      _sum: { quantity: true, totalPrice: true, profit: true },
-      orderBy: { _sum: { quantity: 'desc' } },
-      take: 5,
-    });
-
-    const productIds = topSaleItems.map((item) => item.productId);
-    const topProductsInfo = await prisma.product.findMany({
-      where: { id: { in: productIds } },
-      select: { id: true, name: true, sku: true },
-    });
-
-    const topSellingProducts = topSaleItems.map((item) => {
-      const prod = topProductsInfo.find((p) => p.id === item.productId);
-      return {
-        id: item.productId,
-        name: prod?.name || 'Unknown',
-        sku: prod?.sku || '',
-        quantitySold: Number(item._sum.quantity || 0),
-        totalRevenue: Number(item._sum.totalPrice || 0),
-        profit: Number(item._sum.profit || 0),
-      };
-    });
-
+    const { todaySales, todayCounterSales, todayVanSales, monthSales,
+      allTimeCounterSales, allTimeVanSales, topSellingProducts, recent } = salesSummary;
+    let customerCashOut = 0;
     let counterRecoveryReceived = 0;
     let vanRecoveryReceived = 0;
-    for (const p of (todayPayments as any[])) {
+    for (const p of todayPayments) {
+      if (!p.customerId) continue;
+      if (p.notes?.includes('[CASH_OUT]')) {
+        customerCashOut += Number(p.amount);
+        continue;
+      }
+      if (/^REC-(POS|ORD)-/.test(p.receiptNumber) || p.notes?.includes('POS Received')) continue;
       const amt = Number(p.amount);
       const isVan = (p.notes || '').includes('[VAN]') || (p.notes || '').includes('وین');
       if (isVan) {
@@ -289,7 +299,7 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
           vanCredit: Number(todayVanSales._sum.remainingBalance || 0),
           recoveryReceived: totalRecoveryReceived,
           supplierDisbursements: Number(todaySupplierPayments._sum.amount || 0),
-          netCashInHand: (totalCounterCash + totalVanCash) - Number(todaySupplierPayments._sum.amount || 0) - Number(todayExpenses._sum.amount || 0),
+          netCashInHand: (totalCounterCash + totalVanCash) - customerCashOut - Number(todaySupplierPayments._sum.amount || 0) - Number(todayExpenses._sum.amount || 0),
           totalPurchases: Number(todayPurchases._sum.netAmount || 0),
           cashReceived: totalCounterCash + totalVanCash,
           creditSales: Number(todaySales._sum.remainingBalance || 0),
@@ -325,13 +335,12 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
           outOfStockProducts: outOfStockAlerts,
         },
         topSellingProducts,
-        recentSales,
+        recentSales: recentSales.map(s => ({ ...s, ...recent.get(s.id) })),
         recentAuditLogs,
       },
     };
 
     cachedDashboard = { payload: dashboardResponse, expiry: Date.now() + 180000 };
-    res.setHeader('Cache-Control', 'private, max-age=60, stale-while-revalidate=180');
     res.json(dashboardResponse);
   } catch (error) {
     console.error('getDashboardStats error:', error);
@@ -342,32 +351,12 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
 export const getProfitLossReport = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const { startDate, endDate } = req.query;
-    const where: any = { status: OrderStatus.COMPLETED };
-
-    if (startDate || endDate) {
-      where.saleDate = {
-        ...(startDate ? { gte: new Date(startDate as string) } : {}),
-        ...(endDate ? { lte: new Date(endDate as string) } : {}),
-      };
-    }
-
-    const expWhere: any = {};
-    if (startDate || endDate) {
-      expWhere.expenseDate = {
-        ...(startDate ? { gte: new Date(startDate as string) } : {}),
-        ...(endDate ? { lte: new Date(endDate as string) } : {}),
-      };
-    }
+    const gte = startDate ? saleDateBound(startDate as string) : undefined;
+    const lte = endDate ? saleDateBound(endDate as string, true) : undefined;
+    const expWhere = gte || lte ? { expenseDate: { gte, lte } } : {};
 
     const [sales, expenseAgg, expensesList] = await Promise.all([
-      prisma.sale.findMany({
-        where,
-        include: {
-          items: { include: { product: { include: { category: true } } } },
-          customer: true,
-          salesman: true,
-        },
-      }),
+      financialSales(gte, lte),
       prisma.expense.aggregate({
         where: expWhere,
         _sum: { amount: true },
@@ -392,9 +381,10 @@ export const getProfitLossReport = async (req: AuthenticatedRequest, res: Respon
     const invoiceProfits: Array<{ id: string; invoiceNumber: string; date: Date; customerName: string; netAmount: number; totalCost: number; grossProfit: number; profitMargin: number }> = [];
 
     sales.forEach((s) => {
-      const saleNet = Number(s.netAmount);
-      const saleCost = Number(s.totalCost);
-      const saleProfit = Number(s.grossProfit);
+      const lines = reportLines(s);
+      const saleNet = netAfterReturns(s);
+      const saleCost = lines.reduce((sum, line) => sum + line.cost, 0);
+      const saleProfit = saleNet - saleCost;
 
       totalRevenue += saleNet;
       totalCost += saleCost;
@@ -437,11 +427,8 @@ export const getProfitLossReport = async (req: AuthenticatedRequest, res: Respon
       });
 
       // Product & Category breakdown
-      s.items.forEach((it) => {
+      lines.forEach(({ item: it, revenue, cost, profit, netUnits }) => {
         const catName = it.product.category?.name || 'General';
-        const revenue = Number(it.totalPrice);
-        const cost = Number(it.unitCost) * Number(it.quantity);
-        const profit = Number(it.profit);
 
         if (!categoryProfits[catName]) {
           categoryProfits[catName] = { name: catName, revenue: 0, cost: 0, profit: 0 };
@@ -463,7 +450,7 @@ export const getProfitLossReport = async (req: AuthenticatedRequest, res: Respon
             isLoss: false,
           };
         }
-        productProfits[it.productId].qty += Number(it.quantity);
+        productProfits[it.productId].qty += netUnits;
         productProfits[it.productId].revenue += revenue;
         productProfits[it.productId].cost += cost;
         productProfits[it.productId].profit += profit;
@@ -533,7 +520,7 @@ export const getProfitLossReport = async (req: AuthenticatedRequest, res: Respon
 export const getAiPredictionsAndGrowthTips = async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (cachedAiPredictions && Date.now() < cachedAiPredictions.expiry) {
-      res.setHeader('Cache-Control', 'private, max-age=300, stale-while-revalidate=900');
+      res.setHeader('Cache-Control', 'no-store');
       res.json(cachedAiPredictions.payload);
       return;
     }
@@ -554,17 +541,7 @@ export const getAiPredictionsAndGrowthTips = async (_req: AuthenticatedRequest, 
       allExpenses,
     ] = await Promise.all([
       // Last 30 days completed sales
-      prisma.sale.findMany({
-        where: {
-          saleDate: { gte: thirtyDaysAgo },
-          status: OrderStatus.COMPLETED,
-        },
-        include: {
-          items: { include: { product: true } },
-          customer: true,
-        },
-        orderBy: { saleDate: 'asc' },
-      }),
+      financialSales(thirtyDaysAgo),
 
       // Prior 30 days (days 31 to 60) for growth rate calculation
       prisma.sale.findMany({
@@ -572,7 +549,7 @@ export const getAiPredictionsAndGrowthTips = async (_req: AuthenticatedRequest, 
           saleDate: { gte: sixtyDaysAgo, lt: thirtyDaysAgo },
           status: OrderStatus.COMPLETED,
         },
-        select: { netAmount: true, grossProfit: true },
+        select: { netAmount: true, salesReturns: { select: { totalRefund: true } } },
       }),
 
       // Current active products and stock
@@ -612,12 +589,13 @@ export const getAiPredictionsAndGrowthTips = async (_req: AuthenticatedRequest, 
     ]);
 
     // 1. Calculate Real Metrics
-    const recentRevenue = recentSales.reduce((acc, s) => acc + Number(s.netAmount), 0);
-    const recentGrossProfit = recentSales.reduce((acc, s) => acc + Number(s.grossProfit), 0);
+    const recentLines = recentSales.flatMap(s => reportLines(s));
+    const recentRevenue = recentSales.reduce((acc, s) => acc + netAfterReturns(s), 0);
+    const recentGrossProfit = recentRevenue - recentLines.reduce((sum, line) => sum + line.cost, 0);
     const recentExpenses = allExpenses.reduce((acc, e) => acc + Number(e.amount), 0);
     const recentNetProfit = recentGrossProfit - recentExpenses;
 
-    const priorRevenue = priorSales.reduce((acc, s) => acc + Number(s.netAmount), 0);
+    const priorRevenue = priorSales.reduce((acc, s) => acc + netAfterReturns(s), 0);
 
     // Month-on-Month Growth Rate
     let growthRate = 0;
@@ -638,15 +616,11 @@ export const getAiPredictionsAndGrowthTips = async (_req: AuthenticatedRequest, 
 
     // 2. Product Velocity & Stockout Risk Analysis (Burn rate per product)
     const productSoldQty: Record<string, { qty: number; revenue: number; profit: number }> = {};
-    recentSales.forEach((s) => {
-      s.items.forEach((it) => {
-        if (!productSoldQty[it.productId]) {
-          productSoldQty[it.productId] = { qty: 0, revenue: 0, profit: 0 };
-        }
-        productSoldQty[it.productId].qty += Number(it.quantity);
-        productSoldQty[it.productId].revenue += Number(it.totalPrice);
-        productSoldQty[it.productId].profit += Number(it.profit);
-      });
+    recentLines.forEach(({ item, netUnits, revenue, profit }) => {
+      const row = productSoldQty[item.productId] ??= { qty: 0, revenue: 0, profit: 0 };
+      row.qty += netUnits;
+      row.revenue += revenue;
+      row.profit += profit;
     });
 
     const stockPredictions: Array<{
@@ -917,11 +891,759 @@ export const getAiPredictionsAndGrowthTips = async (_req: AuthenticatedRequest, 
     };
 
     cachedAiPredictions = { payload: aiResponsePayload, expiry: Date.now() + 15 * 60 * 1000 };
-    res.setHeader('Cache-Control', 'private, max-age=300, stale-while-revalidate=900');
+    res.setHeader('Cache-Control', 'no-store');
     res.json(aiResponsePayload);
   } catch (error: any) {
     console.error('getAiPredictionsAndGrowthTips error:', error);
     res.status(500).json({ success: false, message: error.message || 'Failed to generate AI predictions' });
+  }
+};
+
+// Helper: PKT day bounds from optional YYYY-MM-DD strings (defaults to today in PKT)
+const getPktRangeBounds = (startStr?: string, endStr?: string) => {
+  const now = new Date();
+  const pktNow = new Date(now.getTime() + 5 * 60 * 60 * 1000);
+  const defaultYmd = `${pktNow.getUTCFullYear()}-${String(pktNow.getUTCMonth() + 1).padStart(2, '0')}-${String(pktNow.getUTCDate()).padStart(2, '0')}`;
+
+  const fromYmd = (startStr && /^\d{4}-\d{2}-\d{2}$/.test(startStr)) ? startStr : defaultYmd;
+  const toYmd = (endStr && /^\d{4}-\d{2}-\d{2}$/.test(endStr)) ? endStr : fromYmd;
+
+  const [fy, fm, fd] = fromYmd.split('-').map(Number);
+  const [ty, tm, td] = toYmd.split('-').map(Number);
+
+  const gte = new Date(Date.UTC(fy, fm - 1, fd, 0, 0, 0) - 5 * 60 * 60 * 1000);
+  const lte = new Date(Date.UTC(ty, tm - 1, td, 23, 59, 59, 999) - 5 * 60 * 60 * 1000);
+
+  return { fromYmd, toYmd, gte, lte };
+};
+
+// =========================================================================
+// OPERATOR & ADMIN: TODAY'S / DAILY DETAILED ACTIVITY REPORT
+// Full breakdown: channel-wise stock out, product->customer dispatches,
+// cash vs credit sales, payments received/disbursed, and expenses.
+// =========================================================================
+export const getDailyDetailedReport = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const { startDate, endDate, channel = 'ALL', paymentType = 'ALL', search = '' } = req.query;
+    const { fromYmd, toYmd, gte, lte } = getPktRangeBounds(
+      typeof startDate === 'string' ? startDate : undefined,
+      typeof endDate === 'string' ? endDate : undefined
+    );
+
+    const chanFilter = String(channel).toUpperCase();
+    const payFilter = String(paymentType).toUpperCase();
+    const q = typeof search === 'string' ? search.trim().toLowerCase() : '';
+
+    const [salesRaw, paymentsRaw, expensesRaw, users] = await Promise.all([
+      prisma.sale.findMany({
+        where: {
+          saleDate: { gte, lte },
+          status: { not: OrderStatus.CANCELLED },
+        },
+        include: {
+          salesReturns: { where: { returnDate: { lte } }, include: { items: true } },
+          customer: { select: { id: true, shopName: true, ownerName: true, phone: true } },
+          salesman: { select: { id: true, fullName: true } },
+          items: {
+            include: {
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  sku: true,
+                  brand: true,
+                  conversionFactor: true,
+                  unit: { select: { symbol: true, name: true } },
+                  primaryUnit: { select: { symbol: true, name: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { saleDate: 'desc' },
+      }),
+      cashActivity(gte, lte),
+      prisma.expense.findMany({
+        where: { expenseDate: { gte, lte } },
+        orderBy: { expenseDate: 'desc' },
+      }),
+      prisma.user.findMany({ select: { id: true, fullName: true } }),
+    ]);
+
+    const userMap = new Map(users.map((u) => [u.id, u.fullName]));
+
+    const filteredSales = (await settledSales(salesRaw, lte)).filter((s) => {
+      const isCounter = s.saleType === 'COUNTER';
+      const isCredit = Number(s.remainingBalance || 0) > 0;
+
+      if (chanFilter === 'COUNTER' && !isCounter) return false;
+      if (chanFilter === 'VAN' && isCounter) return false;
+      if (payFilter === 'CASH' && isCredit) return false;
+      if (payFilter === 'CREDIT' && !isCredit) return false;
+
+      if (q) {
+        const matchInv = s.invoiceNumber.toLowerCase().includes(q);
+        const matchCust = (s.customer?.shopName || '').toLowerCase().includes(q) || (s.customer?.ownerName || '').toLowerCase().includes(q);
+        const matchSm = (s.salesman?.fullName || '').toLowerCase().includes(q);
+        const matchProd = s.items.some(
+          (it) =>
+            (it.product?.name || '').toLowerCase().includes(q) ||
+            (it.product?.sku || '').toLowerCase().includes(q) ||
+            (it.product?.brand || '').toLowerCase().includes(q)
+        );
+        if (!matchInv && !matchCust && !matchSm && !matchProd) return false;
+      }
+      return true;
+    });
+
+    // Build flattened product-level dispatch rows
+    const productDispatches: any[] = [];
+    const channelTotals = {
+      counterCash: { count: 0, netAmount: 0, received: 0, credit: 0, qtyBase: 0 },
+      counterCredit: { count: 0, netAmount: 0, received: 0, credit: 0, qtyBase: 0 },
+      vanCash: { count: 0, netAmount: 0, received: 0, credit: 0, qtyBase: 0 },
+      vanCredit: { count: 0, netAmount: 0, received: 0, credit: 0, qtyBase: 0 },
+    };
+
+    let totalSalesAmount = 0;
+    let totalCashSalesAmount = 0;
+    let totalCreditSalesAmount = 0;
+    let totalReceivedOnSales = 0;
+    let totalCreditRemaining = 0;
+    let totalQtyBase = 0;
+
+    for (const s of filteredSales) {
+      const net = Number(s.netAmount || 0);
+      const rec = Number(s.receivedAmount || 0);
+      const rem = Number(s.remainingBalance || 0);
+      const isCounter = s.saleType === 'COUNTER';
+      const isCredit = rem > 0;
+
+      totalSalesAmount += net;
+      totalReceivedOnSales += rec;
+      totalCreditRemaining += Math.max(0, rem);
+      if (isCredit) totalCreditSalesAmount += net;
+      else totalCashSalesAmount += net;
+
+      const bucket = isCounter
+        ? isCredit ? channelTotals.counterCredit : channelTotals.counterCash
+        : isCredit ? channelTotals.vanCredit : channelTotals.vanCash;
+      bucket.count += 1;
+      bucket.netAmount += net;
+      bucket.received += rec;
+      bucket.credit += Math.max(0, rem);
+
+      for (const { item: it, quantity, baseQuantity: baseQ, revenue } of s.lines) {
+        const matchesItemSearch = !q ||
+          (it.product?.name || '').toLowerCase().includes(q) ||
+          (it.product?.sku || '').toLowerCase().includes(q) ||
+          (it.product?.brand || '').toLowerCase().includes(q) ||
+          (s.customer?.shopName || '').toLowerCase().includes(q) ||
+          s.invoiceNumber.toLowerCase().includes(q) ||
+          (s.salesman?.fullName || '').toLowerCase().includes(q);
+
+        if (!matchesItemSearch) continue;
+
+        totalQtyBase += baseQ;
+        bucket.qtyBase += baseQ;
+
+        const isPrimary = it.unitType === 'PRIMARY';
+        const unitSymbol = isPrimary
+          ? (it.product?.primaryUnit?.symbol || it.product?.primaryUnit?.name || 'Ctn')
+          : (it.product?.unit?.symbol || it.product?.unit?.name || 'Pc');
+
+        productDispatches.push({
+          id: it.id,
+          saleId: s.id,
+          invoiceNumber: s.invoiceNumber,
+          saleDate: s.saleDate,
+          channel: isCounter ? 'COUNTER' : 'VAN',
+          paymentStatus: isCredit ? 'CREDIT' : 'CASH',
+          paymentMethod: s.paymentMethod,
+          customerName: s.customer?.shopName || 'Walk-in Customer',
+          customerPhone: s.customer?.phone || '',
+          salesmanName: s.salesman?.fullName || 'Counter Staff',
+          productName: it.product?.name || 'Product',
+          sku: it.product?.sku || '',
+          brand: it.product?.brand || '',
+          quantity,
+          baseQuantity: baseQ,
+          unitSymbol,
+          unitType: it.unitType,
+          unitPrice: Number(it.unitPrice),
+          totalPrice: revenue,
+        });
+      }
+    }
+
+    // Map & filter payments
+    const payments = paymentsRaw
+      .map((p) => {
+        const isCust = Boolean(p.customerId);
+        const notesRaw = p.notes || '';
+        const isCashOut = notesRaw.includes('[CASH_OUT]') || notesRaw.toLowerCase().includes('cash out') || notesRaw.toLowerCase().includes('adaiyigi');
+        const isCashIn = notesRaw.includes('[CASH_IN]') || notesRaw.toLowerCase().includes('cash in') || notesRaw.toLowerCase().includes('wasooli');
+        const direction = isCust ? (isCashOut ? 'OUT' : 'IN') : (isCashIn ? 'IN' : 'OUT');
+        const isVan = notesRaw.includes('[VAN]') || notesRaw.toLowerCase().includes('van') || notesRaw.includes('وین');
+
+        return {
+          id: p.id,
+          receiptNumber: p.receiptNumber,
+          paymentDate: p.paymentDate,
+          partyName: p.customer?.shopName || p.supplier?.companyName || 'Cash Account',
+          partyType: isCust ? 'CUSTOMER' : (p.supplierId ? 'SUPPLIER' : 'GENERAL'),
+          phone: p.customer?.phone || p.supplier?.phone || '',
+          direction,
+          channel: isVan ? 'VAN' : 'COUNTER',
+          paymentMethod: p.paymentMethod,
+          amount: Number(p.amount),
+          reference: p.reference || '',
+          notes: notesRaw.replace(/\[(CASH_IN|CASH_OUT|VAN)\]\s*/gi, '').replace(/\[INV:[^\]]+\]\s*/gi, '').trim(),
+          recordedByName: userMap.get(p.recordedById) || 'Staff',
+        };
+      })
+      .filter((p) => {
+        if (chanFilter === 'COUNTER' && p.channel !== 'COUNTER') return false;
+        if (chanFilter === 'VAN' && p.channel !== 'VAN') return false;
+        if (q) {
+          const hit =
+            p.partyName.toLowerCase().includes(q) ||
+            p.receiptNumber.toLowerCase().includes(q) ||
+            p.reference.toLowerCase().includes(q) ||
+            p.notes.toLowerCase().includes(q);
+          if (!hit) return false;
+        }
+        return true;
+      });
+
+    const totalPaymentsIn = payments.filter((p) => p.direction === 'IN').reduce((sum, p) => sum + p.amount, 0);
+    const totalPaymentsOut = payments.filter((p) => p.direction === 'OUT').reduce((sum, p) => sum + p.amount, 0);
+
+    // Separate previous outstanding customer recoveries from same-day invoice payments (no double-counting)
+    const todaySaleInvSet = new Set(salesRaw.map((s) => s.invoiceNumber));
+    const previousRecovery = payments
+      .filter((p) => {
+        if (p.direction !== 'IN' || p.partyType !== 'CUSTOMER') return false;
+        const isPosSalePay =
+          p.receiptNumber.startsWith('REC-POS-') ||
+          p.receiptNumber.startsWith('REC-ORD-') ||
+          (p.reference && todaySaleInvSet.has(p.reference));
+        return !isPosSalePay;
+      })
+      .reduce((sum, p) => sum + p.amount, 0);
+
+    const expenses = expensesRaw
+      .filter((ex) => {
+        if (!q) return true;
+        return (
+          (ex.category || '').toLowerCase().includes(q) ||
+          (ex.description || '').toLowerCase().includes(q)
+        );
+      })
+      .map((ex) => ({
+        id: ex.id,
+        category: ex.category,
+        amount: Number(ex.amount),
+        paymentMethod: ex.paymentMethod,
+        expenseDate: ex.expenseDate,
+        description: ex.description || '',
+        recordedByName: userMap.get(ex.recordedById) || 'Staff',
+      }));
+
+    const totalExpenses = expenses.reduce((sum, ex) => sum + ex.amount, 0);
+    const totalCashIn = totalPaymentsIn;
+    const totalCashOut = totalPaymentsOut + totalExpenses;
+    const netCashMovement = totalCashIn - totalCashOut;
+
+    res.json({
+      success: true,
+      data: {
+        fromDate: fromYmd,
+        toDate: toYmd,
+        filters: { channel: chanFilter, paymentType: payFilter, search: q },
+        summary: {
+          totalInvoices: filteredSales.length,
+          totalSalesAmount,
+          totalCashSalesAmount,
+          totalCreditSalesAmount,
+          totalReceivedOnSales,
+          totalCreditRemaining,
+          totalQtyBase,
+          previousRecovery,
+          totalPaymentsIn,
+          totalPaymentsOut,
+          totalExpenses,
+          totalCashIn,
+          totalCashOut,
+          netCashMovement,
+          channelBreakdown: channelTotals,
+        },
+        sales: filteredSales.map((s) => ({
+          id: s.id,
+          invoiceNumber: s.invoiceNumber,
+          saleDate: s.saleDate,
+          customerName: s.customer?.shopName || 'Walk-in',
+          salesmanName: s.salesman?.fullName || 'Counter Staff',
+          channel: s.saleType === 'COUNTER' ? 'COUNTER' : 'VAN',
+          paymentStatus: Number(s.remainingBalance || 0) > 0 ? 'CREDIT' : 'CASH',
+          paymentMethod: s.paymentMethod,
+          netAmount: Number(s.netAmount),
+          receivedAmount: Number(s.receivedAmount),
+          remainingBalance: Number(s.remainingBalance),
+          itemCount: s.items.length,
+        })),
+        productDispatches,
+        payments,
+        expenses,
+      },
+    });
+  } catch (error: any) {
+    console.error('getDailyDetailedReport error:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to generate daily activity report' });
+  }
+};
+
+// =========================================================================
+// UNIVERSAL SEARCH (Admin & Operator Dashboards)
+// Searches across Sales, Purchases, Products, Customers, Suppliers, Expenses & Payments
+// with optional module filter and date range.
+// =========================================================================
+export const universalSearch = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const rawQ = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const mod = String(req.query.module || 'ALL').toUpperCase();
+    const startStr = typeof req.query.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.startDate) ? req.query.startDate : '';
+    const endStr = typeof req.query.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.endDate) ? req.query.endDate : '';
+    const channel = String(req.query.channel || 'ALL').toUpperCase();
+    const stockStatus = String(req.query.stockStatus || 'ALL').toUpperCase();
+    const paymentStatus = String(req.query.paymentStatus || 'ALL').toUpperCase();
+    const minAmount = req.query.minAmount !== undefined && req.query.minAmount !== '' ? Number(req.query.minAmount) : null;
+    const maxAmount = req.query.maxAmount !== undefined && req.query.maxAmount !== '' ? Number(req.query.maxAmount) : null;
+    const take = Math.min(30, Math.max(5, parseInt(String(req.query.limit || '15'), 10) || 15));
+    const isAdmin = req.user?.role === 'ADMIN';
+
+    if (!rawQ && !startStr && !endStr && stockStatus === 'ALL' && channel === 'ALL' && paymentStatus === 'ALL' && minAmount === null && maxAmount === null) {
+      res.json({
+        success: true,
+        data: { sales: [], purchases: [], products: [], customers: [], suppliers: [], expenses: [], payments: [], salesReturns: [], purchaseReturns: [], stockMovements: [], employees: [], totalMatches: 0 },
+      });
+      return;
+    }
+
+    const amountFilter = (minAmount !== null && !Number.isNaN(minAmount)) || (maxAmount !== null && !Number.isNaN(maxAmount))
+      ? {
+          ...(minAmount !== null && !Number.isNaN(minAmount) ? { gte: minAmount } : {}),
+          ...(maxAmount !== null && !Number.isNaN(maxAmount) ? { lte: maxAmount } : {}),
+        }
+      : undefined;
+
+    const dateFilter = (startStr || endStr)
+      ? {
+          ...(startStr ? { gte: new Date(Date.UTC(...(startStr.split('-').map((n, i) => (i === 1 ? Number(n) - 1 : Number(n))) as [number, number, number]), 0, 0, 0) - 5 * 3600000) } : {}),
+          ...(endStr ? { lte: new Date(Date.UTC(...(endStr.split('-').map((n, i) => (i === 1 ? Number(n) - 1 : Number(n))) as [number, number, number]), 23, 59, 59, 999) - 5 * 3600000) } : {}),
+        }
+      : undefined;
+
+    const wants = (m: string) => mod === 'ALL' || mod === m;
+
+    const [sales, purchases, products, customers, suppliers, expenses, payments, salesReturns, purchaseReturns, stockMovements, employees] = await Promise.all([
+      wants('SALES')
+        ? prisma.sale.findMany({
+            where: {
+              ...(dateFilter ? { saleDate: dateFilter } : {}),
+              ...(channel === 'COUNTER' ? { saleType: 'COUNTER' } : channel === 'VAN' ? { saleType: { not: 'COUNTER' } } : {}),
+              ...(paymentStatus === 'CASH' ? { remainingBalance: { lte: 0 } } : paymentStatus === 'CREDIT' ? { remainingBalance: { gt: 0 }, receivedAmount: { lte: 0 } } : paymentStatus === 'PARTIAL' ? { remainingBalance: { gt: 0 }, receivedAmount: { gt: 0 } } : {}),
+              ...(amountFilter ? { netAmount: amountFilter } : {}),
+              ...(rawQ
+                ? {
+                    OR: [
+                      { invoiceNumber: { contains: rawQ } },
+                      { notes: { contains: rawQ } },
+                      { customer: { shopName: { contains: rawQ } } },
+                      { customer: { ownerName: { contains: rawQ } } },
+                      { customer: { phone: { contains: rawQ } } },
+                      { items: { some: { product: { name: { contains: rawQ } } } } },
+                      { items: { some: { product: { sku: { contains: rawQ } } } } },
+                      { items: { some: { product: { brand: { contains: rawQ } } } } },
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              customer: { select: { shopName: true, phone: true } },
+              salesman: { select: { fullName: true } },
+              items: { include: { product: { select: { name: true, sku: true } } }, take: 5 },
+            },
+            orderBy: { saleDate: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('PURCHASES')
+        ? prisma.purchase.findMany({
+            where: {
+              ...(dateFilter ? { purchaseDate: dateFilter } : {}),
+              ...(rawQ
+                ? {
+                    OR: [
+                      { invoiceNumber: { contains: rawQ } },
+                      { notes: { contains: rawQ } },
+                      { supplier: { companyName: { contains: rawQ } } },
+                      { items: { some: { product: { name: { contains: rawQ } } } } },
+                      { items: { some: { product: { sku: { contains: rawQ } } } } },
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              supplier: { select: { companyName: true } },
+              items: { include: { product: { select: { name: true, sku: true } } }, take: 5 },
+            },
+            orderBy: { purchaseDate: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('PRODUCTS')
+        ? prisma.product.findMany({
+            where: {
+              ...(dateFilter ? { updatedAt: dateFilter } : {}),
+              ...(rawQ
+                ? {
+                    OR: [
+                      { name: { contains: rawQ } },
+                      { sku: { contains: rawQ } },
+                      { brand: { contains: rawQ } },
+                      { category: { name: { contains: rawQ } } },
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              category: { select: { name: true } },
+              unit: { select: { symbol: true } },
+              primaryUnit: { select: { symbol: true } },
+            },
+            orderBy: { updatedAt: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('CUSTOMERS')
+        ? prisma.customer.findMany({
+            where: {
+              ...(rawQ
+                ? {
+                    OR: [
+                      { shopName: { contains: rawQ } },
+                      { ownerName: { contains: rawQ } },
+                      { phone: { contains: rawQ } },
+                      { address: { contains: rawQ } },
+                    ],
+                  }
+                : {}),
+            },
+            orderBy: { updatedAt: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('SUPPLIERS')
+        ? prisma.supplier.findMany({
+            where: {
+              ...(rawQ
+                ? {
+                    OR: [
+                      { companyName: { contains: rawQ } },
+                      { contactPerson: { contains: rawQ } },
+                      { phone: { contains: rawQ } },
+                    ],
+                  }
+                : {}),
+            },
+            orderBy: { updatedAt: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('EXPENSES')
+        ? prisma.expense.findMany({
+            where: {
+              ...(dateFilter ? { expenseDate: dateFilter } : {}),
+              ...(rawQ
+                ? {
+                    OR: [
+                      { category: { contains: rawQ } },
+                      { description: { contains: rawQ } },
+                    ],
+                  }
+                : {}),
+            },
+            orderBy: { expenseDate: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('PAYMENTS')
+        ? prisma.payment.findMany({
+            where: {
+              ...(dateFilter ? { paymentDate: dateFilter } : {}),
+              ...(rawQ
+                ? {
+                    OR: [
+                      { receiptNumber: { contains: rawQ } },
+                      { reference: { contains: rawQ } },
+                      { notes: { contains: rawQ } },
+                      { customer: { shopName: { contains: rawQ } } },
+                      { supplier: { companyName: { contains: rawQ } } },
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              customer: { select: { shopName: true } },
+              supplier: { select: { companyName: true } },
+            },
+            orderBy: { paymentDate: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('SALES_RETURNS')
+        ? prisma.salesReturn.findMany({
+            where: {
+              ...(dateFilter ? { returnDate: dateFilter } : {}),
+              ...(amountFilter ? { totalAmount: amountFilter } : {}),
+              ...(rawQ
+                ? {
+                    OR: [
+                      { returnNumber: { contains: rawQ } },
+                      { reason: { contains: rawQ } },
+                      { customer: { shopName: { contains: rawQ } } },
+                      { sale: { invoiceNumber: { contains: rawQ } } },
+                      { items: { some: { product: { name: { contains: rawQ } } } } },
+                      { items: { some: { product: { sku: { contains: rawQ } } } } },
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              customer: { select: { shopName: true } },
+              sale: { select: { invoiceNumber: true } },
+              items: { include: { product: { select: { name: true } } }, take: 4 },
+            },
+            orderBy: { returnDate: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('PURCHASE_RETURNS')
+        ? prisma.purchaseReturn.findMany({
+            where: {
+              ...(dateFilter ? { returnDate: dateFilter } : {}),
+              ...(amountFilter ? { totalAmount: amountFilter } : {}),
+              ...(rawQ
+                ? {
+                    OR: [
+                      { returnNumber: { contains: rawQ } },
+                      { reason: { contains: rawQ } },
+                      { supplier: { companyName: { contains: rawQ } } },
+                      { purchase: { invoiceNumber: { contains: rawQ } } },
+                      { items: { some: { product: { name: { contains: rawQ } } } } },
+                      { items: { some: { product: { sku: { contains: rawQ } } } } },
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              supplier: { select: { companyName: true } },
+              purchase: { select: { invoiceNumber: true } },
+              items: { include: { product: { select: { name: true } } }, take: 4 },
+            },
+            orderBy: { returnDate: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('STOCK_MOVEMENTS')
+        ? prisma.stockMovement.findMany({
+            where: {
+              ...(dateFilter ? { createdAt: dateFilter } : {}),
+              ...(rawQ
+                ? {
+                    OR: [
+                      { description: { contains: rawQ } },
+                      { referenceId: { contains: rawQ } },
+                      { movementType: { contains: rawQ } },
+                      { product: { name: { contains: rawQ } } },
+                      { product: { sku: { contains: rawQ } } },
+                      { product: { brand: { contains: rawQ } } },
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              product: { select: { name: true, sku: true, unit: { select: { symbol: true } } } },
+            },
+            orderBy: { createdAt: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+
+      wants('EMPLOYEES') && isAdmin
+        ? prisma.employee.findMany({
+            where: rawQ
+              ? {
+                  OR: [
+                    { fullName: { contains: rawQ } },
+                    { phone: { contains: rawQ } },
+                    { designation: { contains: rawQ } },
+                    { employeeCode: { contains: rawQ } },
+                  ],
+                }
+              : {},
+            orderBy: { updatedAt: 'desc' },
+            take,
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const out = {
+      sales: sales.map((s) => ({
+        id: s.id,
+        invoiceNumber: s.invoiceNumber,
+        date: s.saleDate,
+        customerName: s.customer?.shopName || 'Walk-in',
+        salesmanName: s.salesman?.fullName || 'Counter',
+        channel: s.saleType,
+        netAmount: Number(s.netAmount),
+        receivedAmount: Number(s.receivedAmount),
+        remainingBalance: Number(s.remainingBalance),
+        status: s.status,
+        productsPreview: s.items.map((it) => `${it.product?.name} (${Number(it.quantity)})`).join(', '),
+      })),
+      purchases: purchases.map((p) => ({
+        id: p.id,
+        invoiceNumber: p.invoiceNumber,
+        date: p.purchaseDate,
+        supplierName: p.supplier?.companyName || 'Supplier',
+        netAmount: Number(p.netAmount),
+        paidAmount: Number(p.paidAmount),
+        remainingAmount: Number(p.remainingAmount),
+        productsPreview: p.items.map((it) => `${it.product?.name} (${Number(it.quantity)})`).join(', '),
+      })),
+      products: products
+        .filter((p) => {
+          const stk = Number(p.currentStock);
+          const min = Number(p.minimumStockLevel);
+          if (stockStatus === 'NEGATIVE') return stk < 0;
+          if (stockStatus === 'OUT_OF_STOCK') return stk <= 0;
+          if (stockStatus === 'LOW_STOCK') return stk > 0 && stk <= min;
+          if (stockStatus === 'IN_STOCK') return stk > min;
+          return true;
+        })
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          sku: p.sku,
+          brand: p.brand,
+          categoryName: p.category?.name || 'General',
+          purchasePrice: Number(p.purchasePrice),
+          salePrice: Number(p.salePrice),
+          currentStock: Number(p.currentStock),
+          minimumStockLevel: Number(p.minimumStockLevel),
+          unitSymbol: p.unit?.symbol || 'Pc',
+        })),
+      customers: customers.map((c) => ({
+        id: c.id,
+        shopName: c.shopName,
+        ownerName: c.ownerName,
+        phone: c.phone,
+        currentReceivable: Number(c.currentReceivable),
+      })),
+      suppliers: suppliers.map((s) => ({
+        id: s.id,
+        companyName: s.companyName,
+        contactPerson: s.contactPerson,
+        phone: s.phone,
+        currentPayable: Number(s.currentPayable),
+      })),
+      expenses: expenses.map((e) => ({
+        id: e.id,
+        category: e.category,
+        description: e.description || '',
+        amount: Number(e.amount),
+        paymentMethod: e.paymentMethod,
+        date: e.expenseDate,
+      })),
+      payments: payments.map((p) => ({
+        id: p.id,
+        receiptNumber: p.receiptNumber,
+        partyName: p.customer?.shopName || p.supplier?.companyName || 'Cash Account',
+        partyType: p.customerId ? 'CUSTOMER' : p.supplierId ? 'SUPPLIER' : 'GENERAL',
+        amount: Number(p.amount),
+        paymentMethod: p.paymentMethod,
+        reference: p.reference || '',
+        date: p.paymentDate,
+      })),
+      salesReturns: salesReturns.map((r: any) => ({
+        id: r.id,
+        returnNumber: r.returnNumber,
+        invoiceNumber: r.sale?.invoiceNumber || '-',
+        customerName: r.customer?.shopName || 'Customer',
+        totalAmount: Number(r.totalAmount),
+        reason: r.reason || '',
+        date: r.returnDate,
+        productsPreview: (r.items || []).map((it: any) => `${it.product?.name} (${Number(it.quantity)})`).join(', '),
+      })),
+      purchaseReturns: purchaseReturns.map((r: any) => ({
+        id: r.id,
+        returnNumber: r.returnNumber,
+        invoiceNumber: r.purchase?.invoiceNumber || '-',
+        supplierName: r.supplier?.companyName || 'Supplier',
+        totalAmount: Number(r.totalAmount),
+        reason: r.reason || '',
+        date: r.returnDate,
+        productsPreview: (r.items || []).map((it: any) => `${it.product?.name} (${Number(it.quantity)})`).join(', '),
+      })),
+      stockMovements: stockMovements.map((m: any) => ({
+        id: m.id,
+        productName: m.product?.name || 'Product',
+        sku: m.product?.sku || '',
+        movementType: m.movementType,
+        quantity: Number(m.quantity),
+        previousStock: Number(m.previousStock),
+        newStock: Number(m.newStock),
+        unitSymbol: m.product?.unit?.symbol || 'Pc',
+        description: m.description || '',
+        date: m.createdAt,
+      })),
+      employees: employees.map((e: any) => ({
+        id: e.id,
+        fullName: e.fullName,
+        role: e.designation,
+        phone: e.phone || '',
+        isActive: e.status === 'ACTIVE',
+      })),
+    };
+
+    const totalMatches =
+      out.sales.length +
+      out.purchases.length +
+      out.products.length +
+      out.customers.length +
+      out.suppliers.length +
+      out.expenses.length +
+      out.payments.length +
+      out.salesReturns.length +
+      out.purchaseReturns.length +
+      out.stockMovements.length +
+      out.employees.length;
+
+    res.json({ success: true, data: { ...out, totalMatches } });
+  } catch (error: any) {
+    console.error('universalSearch error:', error);
+    res.status(500).json({ success: false, message: error.message || 'Universal search failed' });
   }
 };
 

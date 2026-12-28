@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useState, useEffect, useMemo } from 'react';
 import api from '../services/api';
 import {
@@ -16,6 +17,9 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { exportWarrantyClaimsPDF } from '../utils/pdfExportUtils';
+import { buildWarrantyClaimsDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
 
 export const WarrantyClaimsPage: React.FC = () => {
   const [claimsList, setClaimsList] = useState<any[]>([]);
@@ -124,7 +128,7 @@ export const WarrantyClaimsPage: React.FC = () => {
   const scrapCount = claimsList.filter((c) => c.claimStatus === 'SCRAPPED_LOSS').length;
 
   return (
-    <div style={{ maxWidth: '1300px', margin: '0 auto', padding: '10px 0 40px 0' }}>
+    <div data-rf-view="WarrantyClaimsPage" style={{ maxWidth: '1300px', margin: '0 auto', padding: '10px 0 40px 0' }}>
       {/* Alert Notifications */}
       {successMsg && (
         <div style={{
@@ -163,7 +167,7 @@ export const WarrantyClaimsPage: React.FC = () => {
       )}
 
       {/* Header */}
-      <div style={{
+      <div data-rf-part="heading" style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -210,15 +214,13 @@ export const WarrantyClaimsPage: React.FC = () => {
             Refresh
           </button>
 
-          <button
-            type="button"
-            onClick={handleExportPDF}
-            className="btn btn-secondary"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-          >
-            <FileText size={16} />
-            Download Claims PDF
-          </button>
+          <ExportDropdown
+            label="Download"
+            disabled={filteredClaims.length === 0}
+            onExportPDF={handleExportPDF}
+            onExportExcel={() => exportDatasetToExcel(buildWarrantyClaimsDataset(filteredClaims, filterStatus === 'ALL' ? 'All Claims' : `Status: ${filterStatus}`))}
+            onExportWord={() => exportDatasetToWord(buildWarrantyClaimsDataset(filteredClaims, filterStatus === 'ALL' ? 'All Claims' : `Status: ${filterStatus}`))}
+          />
 
           <a
             href="/sales"
@@ -232,7 +234,7 @@ export const WarrantyClaimsPage: React.FC = () => {
       </div>
 
       {/* KPI Summary Cards */}
-      <div style={{
+      <div data-rf-part="metrics" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
         gap: '16px',

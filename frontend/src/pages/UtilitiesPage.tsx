@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import api from '../services/api';
@@ -404,9 +405,9 @@ export const UtilitiesPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+    <div data-rf-view="UtilitiesPage" style={{ maxWidth: '1200px', margin: '0 auto' }}>
       {/* Header */}
-      <div style={{ marginBottom: '22px' }}>
+      <div data-rf-part="heading" style={{ marginBottom: '22px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div style={{ backgroundColor: '#1e293b', color: '#38bdf8', padding: '6px', borderRadius: '8px' }}>
             <Wrench size={22} />

@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -18,6 +19,9 @@ import {
   Printer
 } from 'lucide-react';
 import { exportEmployeesPDF, exportPayrollPDF } from '../utils/pdfExportUtils';
+import { buildEmployeesDataset, buildPayrollDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
 
 interface Employee {
   id: string;
@@ -346,9 +350,9 @@ export const EmployeesPage: React.FC = () => {
   });
 
   return (
-    <div>
+    <div data-rf-view="EmployeesPage">
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', margin: '0 0 4px 0' }}>
             Employees, Daily Attendance & Payroll
@@ -403,7 +407,7 @@ export const EmployeesPage: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div style={{
+      <div data-rf-part="tabs" style={{
         display: 'flex',
         flexWrap: 'wrap',
         gap: '8px',
@@ -485,23 +489,13 @@ export const EmployeesPage: React.FC = () => {
                 style={{ width: '100%', padding: '8px 12px 8px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
               />
             </div>
-            <button
-              onClick={() => exportEmployeesPDF(filteredEmployees, 'Staff Directory')}
-              className="btn btn-secondary"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: '#eff6ff',
-                color: '#1d4ed8',
-                border: '1px solid #bfdbfe',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                padding: '8px 14px'
-              }}
-            >
-              <Download size={15} /> Download Staff PDF ({filteredEmployees.length})
-            </button>
+            <ExportDropdown
+              label={`Download (${filteredEmployees.length})`}
+              disabled={filteredEmployees.length === 0}
+              onExportPDF={() => exportEmployeesPDF(filteredEmployees, 'Staff Directory')}
+              onExportExcel={() => exportDatasetToExcel(buildEmployeesDataset(filteredEmployees, 'Staff Directory'))}
+              onExportWord={() => exportDatasetToWord(buildEmployeesDataset(filteredEmployees, 'Staff Directory'))}
+            />
           </div>
 
           <div className="table-container">
@@ -1010,23 +1004,13 @@ export const EmployeesPage: React.FC = () => {
               </div>
             </div>
 
-            <button
-              onClick={() => exportPayrollPDF(filteredPayrolls, selectedMonth, selectedYear)}
-              className="btn btn-secondary"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: '#eff6ff',
-                color: '#1d4ed8',
-                border: '1px solid #bfdbfe',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                padding: '8px 14px'
-              }}
-            >
-              <Download size={15} /> Download Payroll Sheet PDF ({filteredPayrolls.length})
-            </button>
+            <ExportDropdown
+              label={`Download (${filteredPayrolls.length})`}
+              disabled={filteredPayrolls.length === 0}
+              onExportPDF={() => exportPayrollPDF(filteredPayrolls, selectedMonth, selectedYear)}
+              onExportExcel={() => exportDatasetToExcel(buildPayrollDataset(filteredPayrolls, selectedMonth, selectedYear))}
+              onExportWord={() => exportDatasetToWord(buildPayrollDataset(filteredPayrolls, selectedMonth, selectedYear))}
+            />
           </div>
 
           <div className="table-container">

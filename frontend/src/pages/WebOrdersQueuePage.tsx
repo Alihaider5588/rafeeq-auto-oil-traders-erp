@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -171,9 +172,9 @@ export const WebOrdersQueuePage: React.FC = () => {
   const pendingCount = orders.filter((o) => o.status === 'PENDING').length;
 
   return (
-    <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '24px 20px' }}>
+    <div data-rf-view="WebOrdersQueuePage" style={{ maxWidth: '1400px', margin: '0 auto', padding: '24px 20px' }}>
       {/* Page Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 900, color: '#0f172a', margin: 0 }}>
@@ -258,7 +259,7 @@ export const WebOrdersQueuePage: React.FC = () => {
       )}
 
       {/* Filter & Search Bar */}
-      <div style={{
+      <div data-rf-part="toolbar" style={{
         backgroundColor: '#ffffff',
         border: '1px solid #e2e8f0',
         borderRadius: '12px',

@@ -1,9 +1,15 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { Sale, Product } from '../types';
 import { CheckCircle2, Clock, AlertTriangle, Package, ShoppingBag, RefreshCw, ShoppingCart, FileDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { exportStockAlertsPDF } from '../utils/stockAlertPdf';
+import { buildStockAlertsDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
+import { UniversalSearchBar } from '../components/UniversalSearchBar';
+import { TodayReportPanel } from '../components/TodayReportPanel';
 
 export const OperatorDashboard: React.FC = () => {
   const [pendingOrders, setPendingOrders] = useState<Sale[]>([]);
@@ -88,10 +94,10 @@ export const OperatorDashboard: React.FC = () => {
   const outOfStockCount = lowStockProducts.filter((p) => Number(p.currentStock) <= 0).length;
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
+    <div data-rf-view="OperatorDashboard">
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
         <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>Computer Operator Operations Desk</h1>
+          <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>Operator desk</h1>
           <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
             Inward inventory entry, retail sales billing, minimum stock alerts, and salesman mobile order verification
           </p>
@@ -149,6 +155,12 @@ export const OperatorDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Universal Search */}
+      <UniversalSearchBar title="Universal Search (تمام ریکارڈ تلاش کریں)" />
+
+      {/* Today's Full Detailed Report (Filterable + PDF Download) */}
+      <TodayReportPanel />
 
       {/* 📦 PENDING DELIVERY & AMANAT REMINDER SECTION (گاہکوں کا پینڈنگ سامان) */}
       {pendingDeliveries.length > 0 && (
@@ -363,16 +375,14 @@ export const OperatorDashboard: React.FC = () => {
                 </p>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => exportStockAlertsPDF(lowStockProducts, 'OPERATOR CRITICAL REORDER ALERTS')}
-                className="btn btn-secondary btn-sm"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
-                title="Download / Print PDF list of products at or below minimum threshold"
-              >
-                <FileDown size={14} /> Download PDF
-              </button>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <ExportDropdown
+                label="Download Alerts"
+                variant="outline"
+                onExportPDF={() => exportStockAlertsPDF(lowStockProducts, 'OPERATOR CRITICAL REORDER ALERTS')}
+                onExportExcel={() => exportDatasetToExcel(buildStockAlertsDataset(lowStockProducts, 'Operator Critical Reorder Alerts'))}
+                onExportWord={() => exportDatasetToWord(buildStockAlertsDataset(lowStockProducts, 'Operator Critical Reorder Alerts'))}
+              />
               <Link to="/purchases" className="btn btn-primary btn-sm" style={{ fontWeight: 700, backgroundColor: '#dc2626', borderColor: '#dc2626' }}>
                 + Inward Maal Purchase
               </Link>

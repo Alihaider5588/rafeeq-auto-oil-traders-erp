@@ -1,8 +1,12 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { stripAllInternalTags } from '../utils/tagUtils';
+import { buildCatalogueDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
 import {
   FileText,
   Download,
@@ -418,9 +422,9 @@ export const CataloguePage: React.FC = () => {
   };
 
   return (
-    <div>
+    <div data-rf-view="CataloguePage">
       {/* Module Title Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
         <div>
           <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', margin: '0 0 4px 0' }}>
             Product Catalogue & PDF Publishing
@@ -430,117 +434,97 @@ export const CataloguePage: React.FC = () => {
           </p>
         </div>
 
-        {/* Quick Export Actions */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => {
+        {/* Quick Export Actions (PDF / Excel / Word) */}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <ExportDropdown
+            label="Selling Rates"
+            variant="primary"
+            disabled={catalogProducts.length === 0}
+            onExportPDF={() => {
               const wholesaleCols = {
-                sku: true,
-                name: true,
-                brand: true,
-                category: true,
-                packSpec: true,
-                stock: false,
-                purchasePrice: false,
-                purchasePriceCarton: false,
-                salePrice: true,
-                salePriceCarton: columns.salePriceCarton,
-                specifications: false,
+                sku: true, name: true, brand: true, category: true, packSpec: true,
+                stock: false, purchasePrice: false, purchasePriceCarton: false,
+                salePrice: true, salePriceCarton: columns.salePriceCarton, specifications: false,
               };
               generatePDF(wholesaleCols, 'OFFICIAL WHOLESALE PRODUCT CATALOGUE (WITH RATES)');
             }}
-            disabled={catalogProducts.length === 0}
-            style={{
-              backgroundColor: '#d97706',
-              color: '#ffffff',
-              border: 'none',
-              padding: '9px 14px',
-              borderRadius: '8px',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: catalogProducts.length === 0 ? 'not-allowed' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 2px 6px rgba(217,119,6,0.3)',
+            onExportExcel={() => {
+              const wholesaleCols = {
+                sku: true, name: true, brand: true, category: true, packSpec: true,
+                stock: false, purchasePrice: false, purchasePriceCarton: false,
+                salePrice: true, salePriceCarton: columns.salePriceCarton, specifications: false,
+              };
+              return exportDatasetToExcel(buildCatalogueDataset(catalogProducts, wholesaleCols, 'Wholesale Product Catalogue'));
             }}
-            title="Download PDF with selling wholesale rates"
-          >
-            <Download size={15} /> Export Selling Rates PDF
-          </button>
+            onExportWord={() => {
+              const wholesaleCols = {
+                sku: true, name: true, brand: true, category: true, packSpec: true,
+                stock: false, purchasePrice: false, purchasePriceCarton: false,
+                salePrice: true, salePriceCarton: columns.salePriceCarton, specifications: false,
+              };
+              return exportDatasetToWord(buildCatalogueDataset(catalogProducts, wholesaleCols, 'Wholesale Product Catalogue'));
+            }}
+          />
 
-          <button
-            onClick={() => {
+          <ExportDropdown
+            label="With Purchase Rate"
+            variant="success"
+            disabled={catalogProducts.length === 0}
+            onExportPDF={() => {
               const purchaseCols = {
-                sku: true,
-                name: true,
-                brand: true,
-                category: true,
-                packSpec: true,
-                stock: false,
-                purchasePrice: true,
-                purchasePriceCarton: columns.purchasePriceCarton,
-                salePrice: true,
-                salePriceCarton: columns.salePriceCarton,
-                specifications: false,
+                sku: true, name: true, brand: true, category: true, packSpec: true,
+                stock: false, purchasePrice: true, purchasePriceCarton: columns.purchasePriceCarton,
+                salePrice: true, salePriceCarton: columns.salePriceCarton, specifications: false,
               };
               generatePDF(purchaseCols, 'OFFICIAL INTERNAL VALUATION & COST CATALOGUE (PURCHASE & SELLING RATES)');
             }}
-            disabled={catalogProducts.length === 0}
-            style={{
-              backgroundColor: '#059669',
-              color: '#ffffff',
-              border: 'none',
-              padding: '9px 14px',
-              borderRadius: '8px',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: catalogProducts.length === 0 ? 'not-allowed' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 2px 6px rgba(5,150,105,0.3)',
+            onExportExcel={() => {
+              const purchaseCols = {
+                sku: true, name: true, brand: true, category: true, packSpec: true,
+                stock: false, purchasePrice: true, purchasePriceCarton: columns.purchasePriceCarton,
+                salePrice: true, salePriceCarton: columns.salePriceCarton, specifications: false,
+              };
+              return exportDatasetToExcel(buildCatalogueDataset(catalogProducts, purchaseCols, 'Internal Valuation & Cost Catalogue'));
             }}
-            title="Download PDF including Purchase Rates (خرید ریٹ)"
-          >
-            <BadgePercent size={15} /> Export With Purchase Rate (خرید ریٹ)
-          </button>
+            onExportWord={() => {
+              const purchaseCols = {
+                sku: true, name: true, brand: true, category: true, packSpec: true,
+                stock: false, purchasePrice: true, purchasePriceCarton: columns.purchasePriceCarton,
+                salePrice: true, salePriceCarton: columns.salePriceCarton, specifications: false,
+              };
+              return exportDatasetToWord(buildCatalogueDataset(catalogProducts, purchaseCols, 'Internal Valuation & Cost Catalogue'));
+            }}
+          />
 
-          <button
-            onClick={() => {
+          <ExportDropdown
+            label="Spec Only (No Rates)"
+            variant="outline"
+            disabled={catalogProducts.length === 0}
+            onExportPDF={() => {
               const specCols = {
-                sku: true,
-                name: true,
-                brand: true,
-                category: true,
-                packSpec: true,
-                stock: false,
-                purchasePrice: false,
-                purchasePriceCarton: false,
-                salePrice: false,
-                salePriceCarton: false,
-                specifications: true,
+                sku: true, name: true, brand: true, category: true, packSpec: true,
+                stock: false, purchasePrice: false, purchasePriceCarton: false,
+                salePrice: false, salePriceCarton: false, specifications: true,
               };
               generatePDF(specCols, 'OFFICIAL PRODUCT SPECIFICATION CATALOGUE (NO PRICES)');
             }}
-            disabled={catalogProducts.length === 0}
-            style={{
-              backgroundColor: '#0f172a',
-              color: '#ffffff',
-              border: 'none',
-              padding: '9px 14px',
-              borderRadius: '8px',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: catalogProducts.length === 0 ? 'not-allowed' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
+            onExportExcel={() => {
+              const specCols = {
+                sku: true, name: true, brand: true, category: true, packSpec: true,
+                stock: false, purchasePrice: false, purchasePriceCarton: false,
+                salePrice: false, salePriceCarton: false, specifications: true,
+              };
+              return exportDatasetToExcel(buildCatalogueDataset(catalogProducts, specCols, 'Product Specification Catalogue'));
             }}
-            title="Download PDF without prices"
-          >
-            <Printer size={15} /> Spec Only (No Rates)
-          </button>
+            onExportWord={() => {
+              const specCols = {
+                sku: true, name: true, brand: true, category: true, packSpec: true,
+                stock: false, purchasePrice: false, purchasePriceCarton: false,
+                salePrice: false, salePriceCarton: false, specifications: true,
+              };
+              return exportDatasetToWord(buildCatalogueDataset(catalogProducts, specCols, 'Product Specification Catalogue'));
+            }}
+          />
         </div>
       </div>
 
@@ -783,33 +767,21 @@ export const CataloguePage: React.FC = () => {
 
             {/* Custom Download Action */}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={() => generatePDF(columns)}
+              <ExportDropdown
+                label="Download Custom Catalogue"
+                variant="primary"
                 disabled={catalogProducts.length === 0}
-                style={{
-                  backgroundColor: '#0284c7',
-                  color: '#ffffff',
-                  border: 'none',
-                  padding: '8px 16px',
-                  borderRadius: '6px',
-                  fontWeight: 800,
-                  fontSize: '0.82rem',
-                  cursor: catalogProducts.length === 0 ? 'not-allowed' : 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Download size={14} /> Download PDF with Selected Columns
-              </button>
+                onExportPDF={() => generatePDF(columns)}
+                onExportExcel={() => exportDatasetToExcel(buildCatalogueDataset(catalogProducts, columns, 'Custom Product Catalogue'))}
+                onExportWord={() => exportDatasetToWord(buildCatalogueDataset(catalogProducts, columns, 'Custom Product Catalogue'))}
+              />
             </div>
           </div>
         )}
       </div>
 
       {/* Stats and Filter Header */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '20px' }}>
+      <div data-rf-part="metrics" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '20px' }}>
         <div className="stat-card">
           <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>Active in Catalogue</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#d97706', marginTop: '4px' }}>
@@ -842,7 +814,7 @@ export const CataloguePage: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar with Batch Inclusions */}
-      <div style={{
+      <div data-rf-part="toolbar" style={{
         backgroundColor: '#ffffff',
         border: '1px solid #e2e8f0',
         borderRadius: '10px',

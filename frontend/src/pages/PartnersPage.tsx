@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
@@ -5,6 +6,9 @@ import { Customer, Supplier, User } from '../types';
 import { Users, Building2, Plus, Phone, MapPin, Trash2, Search, Edit2, ShieldAlert, Download, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { exportCustomersPDF, exportSuppliersPDF, exportConsolidatedAllPartyBalancesPDF } from '../utils/pdfExportUtils';
+import { buildCustomersDataset, buildSuppliersDataset, buildConsolidatedBalancesDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
 
 export const CustomersAndSuppliersPage: React.FC<{ type: 'CUSTOMERS' | 'SUPPLIERS' }> = ({ type }) => {
   const { user } = useAuth();
@@ -363,7 +367,7 @@ export const CustomersAndSuppliersPage: React.FC<{ type: 'CUSTOMERS' | 'SUPPLIER
   });
 
   return (
-    <div>
+    <div data-rf-view="PartnersPage">
       {/* Top Operation Failure / Success Banners */}
       {operationError && (
         <div style={{
@@ -427,7 +431,7 @@ export const CustomersAndSuppliersPage: React.FC<{ type: 'CUSTOMERS' | 'SUPPLIER
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>
             {type === 'CUSTOMERS' ? 'Customer & Auto Shops Directory' : 'Oil Suppliers & Refining Companies'}
@@ -446,7 +450,7 @@ export const CustomersAndSuppliersPage: React.FC<{ type: 'CUSTOMERS' | 'SUPPLIER
       </div>
 
       {/* Filter and PDF Action Bar */}
-      <div style={{
+      <div data-rf-part="toolbar" style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -534,53 +538,41 @@ export const CustomersAndSuppliersPage: React.FC<{ type: 'CUSTOMERS' | 'SUPPLIER
           </button>
         </div>
 
-        {/* PDF Download Buttons */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          {/* Tab Specific PDF */}
-          <button
-            type="button"
-            onClick={() => {
-              if (type === 'CUSTOMERS') {
-                exportCustomersPDF(filteredData);
-              } else {
-                exportSuppliersPDF(filteredData);
-              }
+        {/* Multi-Format Export Dropdowns (PDF / Excel / Word) */}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <ExportDropdown
+            label={`Download ${type === 'CUSTOMERS' ? 'Customers' : 'Suppliers'} (${filteredData.length})`}
+            variant="outline"
+            disabled={filteredData.length === 0}
+            onExportPDF={() => (type === 'CUSTOMERS' ? exportCustomersPDF(filteredData) : exportSuppliersPDF(filteredData))}
+            onExportExcel={() => {
+              const ds = type === 'CUSTOMERS'
+                ? buildCustomersDataset(filteredData)
+                : buildSuppliersDataset(filteredData);
+              return exportDatasetToExcel(ds);
             }}
-            className="btn btn-outline"
-            style={{
-              height: '38px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontWeight: 700,
-              color: '#0284c7',
-              borderColor: '#38bdf8',
-              backgroundColor: '#f0f9ff'
+            onExportWord={() => {
+              const ds = type === 'CUSTOMERS'
+                ? buildCustomersDataset(filteredData)
+                : buildSuppliersDataset(filteredData);
+              return exportDatasetToWord(ds);
             }}
-          >
-            <Download size={16} /> Download {type === 'CUSTOMERS' ? 'Customers' : 'Suppliers'} PDF ({filteredData.length})
-          </button>
+          />
 
-          {/* Grand Consolidated All-Party PDF (Point 3) */}
-          <button
-            type="button"
-            onClick={handleDownloadConsolidated}
+          <ExportDropdown
+            label={downloadingConsolidated ? 'Generating...' : 'All Khatajaat Consolidated'}
+            variant="primary"
             disabled={downloadingConsolidated}
-            className="btn btn-outline"
-            style={{
-              height: '38px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontWeight: 800,
-              backgroundColor: '#eff6ff',
-              color: '#1d4ed8',
-              borderColor: '#93c5fd'
+            onExportPDF={handleDownloadConsolidated}
+            onExportExcel={async () => {
+              const [cRes, sRes] = await Promise.all([api.get('/partners/customers'), api.get('/partners/suppliers')]);
+              return exportDatasetToExcel(buildConsolidatedBalancesDataset(cRes.data.customers || [], sRes.data.suppliers || []));
             }}
-            title="Download all customer & supplier ledger balances in 1 consolidated PDF"
-          >
-            <Download size={16} /> {downloadingConsolidated ? 'Generating...' : '📑 All Khatajaat Consolidated PDF (سب کھاتوں کی سمری)'}
-          </button>
+            onExportWord={async () => {
+              const [cRes, sRes] = await Promise.all([api.get('/partners/customers'), api.get('/partners/suppliers')]);
+              return exportDatasetToWord(buildConsolidatedBalancesDataset(cRes.data.customers || [], sRes.data.suppliers || []));
+            }}
+          />
         </div>
       </div>
 

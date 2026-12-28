@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { DollarSign, Clock, Users, ArrowDownLeft, FileText, CheckCircle } from 'lucide-react';
@@ -25,10 +26,10 @@ export const CashierDashboard: React.FC = () => {
   const { today, overall, recentSales } = stats || {};
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+    <div data-rf-view="CashierDashboard">
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
         <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>Cashier Daily Counter & Cash Register</h1>
+          <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>Cashier desk</h1>
           <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
             Daily cash drawer reconciliation, POS counter receipts and field collection management
           </p>

@@ -272,6 +272,20 @@ async function computePurchaseItemsAndTotals(data: z.infer<typeof purchaseSchema
   const netAmount = Math.max(0, totalItemsCost - billDiscount + data.tax);
   const remainingAmount = netAmount - data.paidAmount;
 
+  // Prorate bill-level discount across items so product.purchasePrice reflects
+  // the true net post-discount effective cost per base unit across ALL stock
+  // (whether the new rate went UP or DOWN).
+  if (billDiscount > 0 && totalItemsCost > 0) {
+    const discountFactor = Math.max(0, (totalItemsCost - billDiscount) / totalItemsCost);
+    for (const pi of processedItems) {
+      pi.baseUnitCost = Math.round(pi.baseUnitCost * discountFactor * 10000) / 10000;
+    }
+  } else {
+    for (const pi of processedItems) {
+      pi.baseUnitCost = Math.round(pi.baseUnitCost * 10000) / 10000;
+    }
+  }
+
   const focSummary = processedItems
     .filter((it) => it.focQuantity > 0)
     .map((it) => ({

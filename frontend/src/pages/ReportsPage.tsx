@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { 
@@ -37,34 +38,26 @@ export const ReportsPage: React.FC = () => {
   }, []);
 
   const calculateDateRange = () => {
-    const now = new Date();
+    // Send calendar days so the API applies the same PKT boundaries as the daily report.
+    const now = new Date(Date.now() + 5 * 60 * 60 * 1000);
+    const year = now.getUTCFullYear();
+    const month = now.getUTCMonth();
+    const ymd = (m: number, day: number) => new Date(Date.UTC(year, m, day)).toISOString().slice(0, 10);
     let start = '';
     let end = '';
 
     if (filterPeriod === 'TODAY') {
-      const todayStr = now.toISOString().split('T')[0];
-      start = `${todayStr}T00:00:00.000Z`;
-      end = `${todayStr}T23:59:59.999Z`;
-    } else if (filterPeriod === 'THIS_MONTH') {
-      const y = now.getFullYear();
-      const m = now.getMonth();
-      start = new Date(y, m, 1).toISOString();
-      end = new Date(y, m + 1, 0, 23, 59, 59, 999).toISOString();
-    } else if (filterPeriod === 'OCTOBER') {
-      const y = now.getFullYear();
-      start = new Date(y, 9, 1).toISOString(); // Oct is month index 9
-      end = new Date(y, 10, 0, 23, 59, 59, 999).toISOString();
-    } else if (filterPeriod === 'NOVEMBER') {
-      const y = now.getFullYear();
-      start = new Date(y, 10, 1).toISOString(); // Nov is month index 10
-      end = new Date(y, 11, 0, 23, 59, 59, 999).toISOString();
+      start = end = now.toISOString().slice(0, 10);
     } else if (filterPeriod === 'YEARLY') {
-      const y = now.getFullYear();
-      start = new Date(y, 0, 1).toISOString();
-      end = new Date(y, 11, 31, 23, 59, 59, 999).toISOString();
+      start = ymd(0, 1);
+      end = ymd(11, 31);
     } else if (filterPeriod === 'CUSTOM') {
-      if (customStartDate) start = `${customStartDate}T00:00:00.000Z`;
-      if (customEndDate) end = `${customEndDate}T23:59:59.999Z`;
+      start = customStartDate;
+      end = customEndDate;
+    } else {
+      const selectedMonth = filterPeriod === 'OCTOBER' ? 9 : filterPeriod === 'NOVEMBER' ? 10 : month;
+      start = ymd(selectedMonth, 1);
+      end = ymd(selectedMonth + 1, 0);
     }
 
     return { start, end };
@@ -176,9 +169,9 @@ export const ReportsPage: React.FC = () => {
   });
 
   return (
-    <div>
+    <div data-rf-view="ReportsPage">
       {/* Top Header */}
-      <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
+      <div data-rf-part="heading" className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <h1 style={{ fontSize: '1.45rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
@@ -225,7 +218,7 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* Tabs Switcher: AI Growth Predictions vs Profit & Loss */}
-      <div className="no-print" style={{
+      <div data-rf-part="tabs" className="no-print" style={{
         display: 'flex',
         flexWrap: 'wrap',
         gap: '10px',

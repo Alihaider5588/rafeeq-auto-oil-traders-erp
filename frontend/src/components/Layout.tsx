@@ -154,10 +154,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     textDecoration: 'none',
     fontSize: '0.875rem',
     fontWeight: 600,
-    color: isActive ? '#ffffff' : '#94a3b8',
-    backgroundColor: isActive ? '#d97706' : 'transparent',
+    color: isActive ? '#ffffff' : '#c7d3e4',
+    backgroundColor: isActive ? '#293c53' : 'transparent',
+    boxShadow: isActive ? 'inset 3px 0 0 #ff862c' : 'none',
     transition: 'all 0.15s ease',
-    marginBottom: '4px',
+    marginBottom: '2px',
   });
 
   return (

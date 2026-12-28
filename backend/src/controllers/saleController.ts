@@ -1,3 +1,4 @@
+import { registerBalances, saleDateBound } from '../utils/registerBalances';
 import { Response } from 'express';
 import { z } from 'zod';
 import prisma from '../utils/prisma';
@@ -164,8 +165,8 @@ export const getSales = async (req: AuthenticatedRequest, res: Response): Promis
     if (status) where.status = status as string;
     if (startDate || endDate) {
       where.saleDate = {
-        ...(startDate ? { gte: new Date(startDate as string) } : {}),
-        ...(endDate ? { lte: new Date(endDate as string) } : {}),
+        ...(startDate ? { gte: saleDateBound(startDate as string) } : {}),
+        ...(endDate ? { lte: saleDateBound(endDate as string, true) } : {}),
       };
     }
 
@@ -176,6 +177,9 @@ export const getSales = async (req: AuthenticatedRequest, res: Response): Promis
         { customer: { shopName: { contains: q } } },
         { customer: { ownerName: { contains: q } } },
         { customer: { phone: { contains: q } } },
+        { items: { some: { product: { name: { contains: q } } } } },
+        { items: { some: { product: { sku: { contains: q } } } } },
+        { items: { some: { product: { brand: { contains: q } } } } },
       ];
     }
 
@@ -186,29 +190,50 @@ export const getSales = async (req: AuthenticatedRequest, res: Response): Promis
       baseWhere.salesmanId = salesmanId as string;
     }
 
-    const [
-      total,
-      sales,
-      totalAll,
-      totalCounter,
-      totalVan,
-      totalCounterCash,
-      totalCounterCredit,
-      totalVanCash,
-      totalVanCredit,
-      totalPendingDelivery,
-      aggCounterCash,
-      aggCounterCredit,
-      aggVanCash,
-      aggVanCredit,
-    ] = await Promise.all([
-      prisma.sale.count({ where }),
+    // Classify by current dues before pagination, without changing the invoice snapshot.
+    const asOf = new Date();
+    const register = await registerBalances(asOf, baseWhere.salesmanId as string | undefined);
+    const outstanding = new Map<string, number>();
+    const counts = {
+      all: register.length, counter: 0, van: 0, counterCash: 0, counterCredit: 0,
+      vanCash: 0, vanCredit: 0, counterCashTotal: 0, counterCreditTotal: 0,
+      vanCashTotal: 0, vanCreditTotal: 0,
+    };
+    register.forEach(sale => {
+      const completed = sale.status === OrderStatus.COMPLETED;
+      const net = Number(sale.netAmount) - Number(sale.refunded);
+      const due = completed ? Math.max(0, net - Number(sale.receivedAmount) + Number(sale.adjustment)) : Number(sale.remainingBalance);
+      outstanding.set(sale.id, due);
+      const channel = sale.saleType === 'COUNTER' ? 'counter' : 'van';
+      counts[channel]++;
+      if (due > 0) {
+        counts[channel === 'counter' ? 'counterCredit' : 'vanCredit']++;
+        counts[channel === 'counter' ? 'counterCreditTotal' : 'vanCreditTotal'] += due;
+      } else {
+        counts[channel === 'counter' ? 'counterCash' : 'vanCash']++;
+        counts[channel === 'counter' ? 'counterCashTotal' : 'vanCashTotal'] +=
+          completed ? net : Number(sale.receivedAmount);
+      }
+    });
+
+    let filteredIds: string[] | undefined;
+    if (where.remainingBalance) {
+      const credit = saleType === 'COUNTER_CREDIT' || saleType === 'VAN_CREDIT';
+      delete where.remainingBalance;
+      const candidates = await prisma.sale.findMany({
+        where, select: { id: true }, orderBy: [{ saleDate: 'desc' }, { id: 'desc' }],
+      });
+      filteredIds = candidates.filter(s => ((outstanding.get(s.id) || 0) > 0) === credit).map(s => s.id);
+      where.id = { in: filteredIds.slice(skip, skip + limitNum) };
+    }
+
+    const [total, sales, totalPendingDelivery] = await Promise.all([
+      filteredIds ? filteredIds.length : prisma.sale.count({ where }),
       prisma.sale.findMany({
         where,
         include: {
           customer: true,
           salesman: { select: { id: true, fullName: true, username: true } },
-          createdBy: { select: { id: true, fullName: true, username: true } },
           items: {
             include: {
               product: {
@@ -224,61 +249,52 @@ export const getSales = async (req: AuthenticatedRequest, res: Response): Promis
               },
             },
           },
+          salesReturns: {
+            include: {
+              items: {
+                select: {
+                  id: true,
+                  productId: true,
+                  quantity: true,
+                  unitPrice: true,
+                },
+              },
+            },
+          },
         },
-        orderBy: { saleDate: 'desc' },
-        skip,
+        orderBy: [{ saleDate: 'desc' }, { id: 'desc' }],
+        skip: filteredIds ? 0 : skip,
         take: limitNum,
       }),
-      prisma.sale.count({ where: baseWhere }),
-      prisma.sale.count({ where: { ...baseWhere, saleType: 'COUNTER' } }),
-      prisma.sale.count({ where: { ...baseWhere, saleType: { not: 'COUNTER' } } }),
-      prisma.sale.count({ where: { ...baseWhere, saleType: 'COUNTER', remainingBalance: { lte: 0 } } }),
-      prisma.sale.count({ where: { ...baseWhere, saleType: 'COUNTER', remainingBalance: { gt: 0 } } }),
-      prisma.sale.count({ where: { ...baseWhere, saleType: { not: 'COUNTER' }, remainingBalance: { lte: 0 } } }),
-      prisma.sale.count({ where: { ...baseWhere, saleType: { not: 'COUNTER' }, remainingBalance: { gt: 0 } } }),
       prisma.sale.count({ where: { ...baseWhere, notes: { contains: 'PENDING_DELIVERY' } } }),
-      prisma.sale.aggregate({
-        _sum: { netAmount: true, receivedAmount: true },
-        where: { ...baseWhere, saleType: 'COUNTER', remainingBalance: { lte: 0 } },
-      }),
-      prisma.sale.aggregate({
-        _sum: { netAmount: true, remainingBalance: true },
-        where: { ...baseWhere, saleType: 'COUNTER', remainingBalance: { gt: 0 } },
-      }),
-      prisma.sale.aggregate({
-        _sum: { netAmount: true, receivedAmount: true },
-        where: { ...baseWhere, saleType: { not: 'COUNTER' }, remainingBalance: { lte: 0 } },
-      }),
-      prisma.sale.aggregate({
-        _sum: { netAmount: true, remainingBalance: true },
-        where: { ...baseWhere, saleType: { not: 'COUNTER' }, remainingBalance: { gt: 0 } },
-      }),
     ]);
 
-    res.setHeader('Cache-Control', 'private, max-age=5, stale-while-revalidate=15');
+    // Safely re-attach createdBy without crashing on legacy sales whose creator user was removed
+    const creatorIds = Array.from(new Set(sales.map((s) => s.createdById).filter(Boolean)));
+    const creators = creatorIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: creatorIds } },
+          select: { id: true, fullName: true, username: true },
+        })
+      : [];
+    const creatorMap = new Map(creators.map((u) => [u.id, u]));
+    const salesWithCreator = sales.map((s) => ({
+      ...s,
+      currentOutstanding: outstanding.get(s.id) ?? Number(s.remainingBalance),
+      createdBy: creatorMap.get(s.createdById) || null,
+    }));
+
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       success: true,
-      data: sales,
+      data: salesWithCreator,
       pagination: {
         total,
         page: pageNum,
         limit: limitNum,
         totalPages: Math.ceil(total / limitNum) || 1,
       },
-      counts: {
-        all: totalAll,
-        counter: totalCounter,
-        van: totalVan,
-        counterCash: totalCounterCash,
-        counterCredit: totalCounterCredit,
-        vanCash: totalVanCash,
-        vanCredit: totalVanCredit,
-        pendingDelivery: totalPendingDelivery,
-        counterCashTotal: Number(aggCounterCash._sum.receivedAmount || 0),
-        counterCreditTotal: Number(aggCounterCredit._sum.remainingBalance || 0),
-        vanCashTotal: Number(aggVanCash._sum.receivedAmount || 0),
-        vanCreditTotal: Number(aggVanCredit._sum.remainingBalance || 0),
-      },
+      counts: { ...counts, pendingDelivery: totalPendingDelivery },
     });
   } catch (error) {
     console.error('getSales error:', error);
@@ -589,7 +605,9 @@ export const createSale = async (req: AuthenticatedRequest, res: Response): Prom
       }),
     ]);
 
-    const allowNegativeStock = settings?.allowNegativeStock ?? false;
+    // Allow negative stock on Sales Portal / POS orders so unstocked or yet-to-be-entered
+    // items can still be billed and automatically offset when purchase stock arrives.
+    const allowNegativeStock = true;
     const requireApproval = settings?.requireOrderApproval && req.user!.role === Role.SALESMAN;
 
     if (!customer) {
@@ -1932,6 +1950,9 @@ export const createSalesReturn = async (req: AuthenticatedRequest, res: Response
       include: {
         customer: true,
         items: true,
+        salesReturns: {
+          include: { items: true },
+        },
       },
     });
 
@@ -1945,6 +1966,17 @@ export const createSalesReturn = async (req: AuthenticatedRequest, res: Response
       return;
     }
 
+    // Track previously returned quantities per product to prevent cumulative over-returns
+    const returnedQtyByProduct = new Map<string, number>();
+    for (const prevRet of sale.salesReturns || []) {
+      for (const prevIt of prevRet.items || []) {
+        returnedQtyByProduct.set(
+          prevIt.productId,
+          (returnedQtyByProduct.get(prevIt.productId) || 0) + Number(prevIt.quantity || 0)
+        );
+      }
+    }
+
     let totalRefundValue = 0;
     const validatedItems: Array<{
       productId: string;
@@ -1954,6 +1986,7 @@ export const createSalesReturn = async (req: AuthenticatedRequest, res: Response
       baseQuantity: number;
     }> = [];
 
+    const requestQtyByProduct = new Map<string, number>();
     for (const it of items) {
       const soldItem = sale.items.find((si) => si.productId === it.productId);
       if (!soldItem) {
@@ -1964,13 +1997,19 @@ export const createSalesReturn = async (req: AuthenticatedRequest, res: Response
         return;
       }
 
-      if (it.quantity > Number(soldItem.quantity)) {
+      const soldQty = Number(soldItem.quantity);
+      const alreadyReturned = returnedQtyByProduct.get(it.productId) || 0;
+      const requestedSoFar = (requestQtyByProduct.get(it.productId) || 0) + Number(it.quantity);
+      const remainingReturnable = Math.max(0, soldQty - alreadyReturned);
+
+      if (requestedSoFar > remainingReturnable + 1e-6) {
         res.status(400).json({
           success: false,
-          message: `Return quantity (${it.quantity}) cannot exceed invoiced quantity (${soldItem.quantity})`,
+          message: `Return quantity (${requestedSoFar}) exceeds remaining returnable quantity (${remainingReturnable}). Invoiced: ${soldQty}, Already returned: ${alreadyReturned}.`,
         });
         return;
       }
+      requestQtyByProduct.set(it.productId, requestedSoFar);
 
       const prod = await prisma.product.findUnique({ where: { id: it.productId } });
       const conversionFactor = Number(prod?.conversionFactor || 1);

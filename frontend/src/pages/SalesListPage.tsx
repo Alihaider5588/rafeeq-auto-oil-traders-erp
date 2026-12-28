@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState, useRef } from 'react';
 import api from '../services/api';
 import { Sale, Customer, Product } from '../types';
@@ -9,6 +10,9 @@ import {
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download
 } from 'lucide-react';
 import { exportSalesPDF } from '../utils/pdfExportUtils';
+import { buildSalesDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
 import { SearchableProductSelect } from '../components/SearchableProductSelect';
 import { playPrintSound } from '../utils/soundEffects';
 import { printReceiptElement } from '../utils/printReceiptHelper';
@@ -677,7 +681,7 @@ export const SalesListPage: React.FC = () => {
     : sales;
 
   return (
-    <div>
+    <div data-rf-view="SalesListPage">
       {/* Top Operation Failure / Success Banners */}
       {operationError && (
         <div style={{
@@ -741,7 +745,7 @@ export const SalesListPage: React.FC = () => {
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0 }}>Sales Register & POS Billing</h1>
           <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0 0' }}>
@@ -776,7 +780,7 @@ export const SalesListPage: React.FC = () => {
               <input
                 type="text"
                 className="form-control"
-                placeholder="Search by invoice # or customer shop name..."
+                placeholder="Search by invoice #, customer, phone, or product name (for returns)..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => {
@@ -916,24 +920,14 @@ export const SalesListPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Download Sales PDF */}
-          <button
-            type="button"
-            onClick={() => exportSalesPDF(sales, `Sales Invoices List (${sales.length} Bills)`)}
-            className="btn btn-outline"
-            style={{
-              height: '38px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontWeight: 700,
-              color: '#0284c7',
-              borderColor: '#38bdf8',
-              backgroundColor: '#f0f9ff'
-            }}
-          >
-            <Download size={16} /> Download Sales PDF ({sales.length})
-          </button>
+          {/* Download Sales Multi-Format */}
+          <ExportDropdown
+            label={`Download (${sales.length})`}
+            disabled={sales.length === 0}
+            onExportPDF={() => exportSalesPDF(sales, `Sales Invoices List (${sales.length} Bills)`)}
+            onExportExcel={() => exportDatasetToExcel(buildSalesDataset(sales, `Sales Invoices List (${sales.length} Bills)`))}
+            onExportWord={() => exportDatasetToWord(buildSalesDataset(sales, `Sales Invoices List (${sales.length} Bills)`))}
+          />
         </div>
       </div>
 
@@ -1205,7 +1199,40 @@ export const SalesListPage: React.FC = () => {
                       {new Date(s.saleDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                     </div>
                   </td>
-                  <td style={{ fontWeight: 600 }}>{s.customer?.shopName}</td>
+                  <td style={{ fontWeight: 600 }}>
+                    <div>{s.customer?.shopName}</div>
+                    {(() => {
+                      const q = search.trim().toLowerCase();
+                      if (!q || !s.items || s.items.length === 0) return null;
+                      const matchedItems = s.items.filter((it: any) =>
+                        (it.product?.name || '').toLowerCase().includes(q) ||
+                        (it.product?.sku || '').toLowerCase().includes(q) ||
+                        (it.product?.brand || '').toLowerCase().includes(q)
+                      );
+                      if (matchedItems.length === 0) return null;
+                      return (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
+                          {matchedItems.map((it: any, mIdx: number) => (
+                            <span
+                              key={it.id || mIdx}
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                backgroundColor: '#fef3c7',
+                                color: '#92400e',
+                                border: '1px solid #fcd34d',
+                                borderRadius: '4px',
+                                padding: '1px 6px',
+                                display: 'inline-block',
+                              }}
+                            >
+                              🔍 {it.product?.name} — {Number(it.quantity)} {it.unitType === 'PRIMARY' ? (it.product?.primaryUnit?.symbol || 'Ctn') : (it.product?.unit?.symbol || 'Pc')} @ Rs. {Number(it.unitPrice).toLocaleString()}
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </td>
                   <td>
                     <div style={{ fontWeight: 600 }}>{s.salesman?.fullName || 'Direct Counter'}</div>
                     <div style={{ marginTop: '2px' }}>
@@ -1244,8 +1271,8 @@ export const SalesListPage: React.FC = () => {
                       return null;
                     })()}
                   </td>
-                  <td style={{ textAlign: 'right', color: Number(s.remainingBalance) > 0 ? '#dc2626' : '#059669', fontWeight: 700 }}>
-                    Rs. {Number(s.remainingBalance).toLocaleString()}
+                  <td style={{ textAlign: 'right', color: Number(s.currentOutstanding ?? s.remainingBalance) > 0 ? '#dc2626' : '#059669', fontWeight: 700 }}>
+                    Rs. {Number(s.currentOutstanding ?? s.remainingBalance).toLocaleString()}
                   </td>
                   <td>
                     <span className={`badge ${s.status === 'COMPLETED' ? 'badge-success' : s.status === 'CANCELLED' ? 'badge-danger' : 'badge-warning'}`}>

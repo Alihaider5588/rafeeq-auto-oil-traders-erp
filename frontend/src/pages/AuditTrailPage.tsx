@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { FileText, ShieldAlert, Search } from 'lucide-react';
@@ -37,8 +38,8 @@ export const AuditTrailPage: React.FC = () => {
   });
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
+    <div data-rf-view="AuditTrailPage">
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
         <div>
           <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>Security Audit Trail & Compliance Log</h1>
           <p style={{ fontSize: '0.85rem', color: '#64748b' }}>

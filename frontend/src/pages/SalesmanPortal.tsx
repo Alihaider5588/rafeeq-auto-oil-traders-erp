@@ -1,3 +1,5 @@
+import '../rafiq-workspace.css';
+import { ProductScanner } from '../components/ProductScanner';
 import React, { useEffect, useState, useRef } from 'react';
 import api, { getMediaUrl } from '../services/api';
 import { Customer, Product } from '../types';
@@ -114,6 +116,7 @@ const PosLiveClock: React.FC = React.memo(() => {
 
 export const SalesmanPortal: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [scanPending, setScanPending] = useState(false);
   const [products, setProducts] = useState<ExtendedProduct[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -190,7 +193,103 @@ export const SalesmanPortal: React.FC = () => {
 
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
+  const canQuickAddProduct = isAdmin || user?.role === 'OPERATOR' || Boolean(user?.permissions?.includes('action:edit_product'));
   const canDeleteDraft = isAdmin || Boolean(user?.permissions?.includes('action:delete_draft')) || Boolean(user?.permissions?.includes('action:delete_invoice'));
+
+  // Quick Add Unregistered Product modal state
+  const [showQuickProductModal, setShowQuickProductModal] = useState(false);
+  const [quickProdSaving, setQuickProdSaving] = useState(false);
+  const [quickProdError, setQuickProdError] = useState('');
+  const [quickCategories, setQuickCategories] = useState<any[]>([]);
+  const [quickUnits, setQuickUnits] = useState<any[]>([]);
+  const [quickProdForm, setQuickProdForm] = useState({
+    name: '',
+    sku: '',
+    brand: 'General',
+    categoryId: '',
+    unitId: '',
+    salePrice: '',
+    purchasePrice: '0',
+  });
+
+  // Historical Sales Search modal state (find past invoices by product name/SKU/customer without invoice #)
+  const [showPrevSalesModal, setShowPrevSalesModal] = useState(false);
+  const [prevSalesQuery, setPrevSalesQuery] = useState('');
+  const [prevSalesLoading, setPrevSalesLoading] = useState(false);
+  const [prevSalesResults, setPrevSalesResults] = useState<any[]>([]);
+  const [prevSalesSearched, setPrevSalesSearched] = useState(false);
+
+  const openQuickProductModal = async () => {
+    setQuickProdError('');
+    setShowQuickProductModal(true);
+    try {
+      if (quickCategories.length === 0 || quickUnits.length === 0) {
+        const [catRes, unitRes] = await Promise.all([
+          api.get('/products/meta/categories'),
+          api.get('/products/meta/units'),
+        ]);
+        const cats = catRes.data?.data || catRes.data?.categories || [];
+        const units = unitRes.data?.data || unitRes.data?.units || [];
+        setQuickCategories(cats);
+        setQuickUnits(units);
+        setQuickProdForm((f) => ({
+          ...f,
+          categoryId: f.categoryId || cats[0]?.id || '',
+          unitId: f.unitId || units[0]?.id || '',
+          sku: f.sku || `QA-${Date.now().toString().slice(-6)}`,
+        }));
+      } else {
+        setQuickProdForm((f) => ({ ...f, sku: `QA-${Date.now().toString().slice(-6)}` }));
+      }
+    } catch {
+      setQuickProdError('Could not load categories/units.');
+    }
+  };
+
+  const handleQuickCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setQuickProdError('');
+    try {
+      setQuickProdSaving(true);
+      const res = await api.post('/products', {
+        name: quickProdForm.name.trim(),
+        sku: quickProdForm.sku.trim(),
+        brand: quickProdForm.brand.trim() || 'General',
+        categoryId: quickProdForm.categoryId,
+        unitId: quickProdForm.unitId,
+        conversionFactor: 1,
+        purchasePrice: Number(quickProdForm.purchasePrice) || 0,
+        salePrice: Number(quickProdForm.salePrice) || 0,
+        openingStock: 0,
+      });
+      const created = res.data?.data || res.data?.product;
+      if (created) {
+        setProducts((prev) => [created, ...prev]);
+        addToCart(created);
+        setShowQuickProductModal(false);
+        setQuickProdForm((f) => ({ ...f, name: '', sku: '', salePrice: '', purchasePrice: '0' }));
+      }
+    } catch (err: any) {
+      setQuickProdError(err?.response?.data?.message || 'Failed to create product.');
+    } finally {
+      setQuickProdSaving(false);
+    }
+  };
+
+  const handleSearchPrevSales = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!prevSalesQuery.trim()) return;
+    try {
+      setPrevSalesLoading(true);
+      setPrevSalesSearched(true);
+      const res = await api.get('/sales', { params: { search: prevSalesQuery.trim(), limit: 30 } });
+      setPrevSalesResults(res.data?.data || res.data?.sales || []);
+    } catch {
+      setPrevSalesResults([]);
+    } finally {
+      setPrevSalesLoading(false);
+    }
+  };
 
   // Saved Draft Orders State
   const [drafts, setDrafts] = useState<PosDraftOrder[]>(() => {
@@ -923,23 +1022,23 @@ export const SalesmanPortal: React.FC = () => {
     });
     const numReceivedVal = parseFloat(String(receivedPayment)) || 0;
     if (numReceivedVal < 0 || isNaN(numReceivedVal)) {
-      errors.receivedPayment = 'Received payment minus me nahi ho sakti';
+      errors.receivedPayment = 'Enter a positive amount · منفی رقم درج نہ کریں';
     }
     if (isWalkInCreditAttempt) {
-      errors.receivedPayment = `Walk-in customer ko udhar dena sakht mana hai (Baqaya: Rs. ${(totalBill - numReceivedVal).toLocaleString()}). Customer list me shamil karein ya poora cash wasool karein.`;
+      errors.receivedPayment = `Payment due · بقایا Rs. ${(totalBill - numReceivedVal).toLocaleString()}`;
     }
     if (isCreditExceeded) {
-      errors.customer = `⛔ Customer ka udhar credit limit (Rs. ${customerCreditLimit.toLocaleString()}) se barh gaya hai. Bill creation disabled hai!`;
+      errors.customer = `Credit limit exceeded · حد سے زیادہ ادھار (Rs. ${customerCreditLimit.toLocaleString()})`;
     }
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setErrorMsg(
         isWalkInCreditAttempt
-          ? `⛔ Walk-in Customer ko udhar / credit par saman dena sakht mana hai! Barahe karam poora cash wasool karein ya customer account banayein.`
+          ? `Full payment required · مکمل رقم وصول کریں یا کھاتہ کھولیں۔`
           : isCreditExceeded
-          ? `⛔ Credit Limit Exceeded! Customer ka udhar (Rs. ${netRemainingDebt.toLocaleString()}) credit limit se zyada hai.`
-          : 'POS me entry me mistake ha! Neeche red box check karein.'
+          ? `Credit limit exceeded · ادھار کی حد سے تجاوز`
+          : 'Check highlighted fields · درج شدہ معلومات چیک کریں۔'
       );
       if (errors.customer) {
         document.getElementById('pos-customer-selection-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1083,7 +1182,7 @@ export const SalesmanPortal: React.FC = () => {
             const sold = soldItems.find((s) => s.productId === p.id);
             if (sold) {
               const current = Number(p.currentStock || 0);
-              return { ...p, currentStock: Math.max(0, current - sold.qtyBase) };
+              return { ...p, currentStock: current - sold.qtyBase };
             }
             return p;
           });
@@ -1183,14 +1282,15 @@ export const SalesmanPortal: React.FC = () => {
     (p) =>
       (p.name || '').toLowerCase().includes(searchProduct.toLowerCase()) ||
       (p.sku || '').toLowerCase().includes(searchProduct.toLowerCase()) ||
+      p.barcode === searchProduct.trim() || p.qrCode === searchProduct.trim() ||
       (p.brand || '').toLowerCase().includes(searchProduct.toLowerCase()) ||
       (p.category?.name || '').toLowerCase().includes(searchProduct.toLowerCase())
   );
 
   return (
-    <div style={{ maxWidth: '850px', width: '100%', margin: '0 auto', paddingBottom: '60px', overflowX: 'hidden' }}>
+    <div data-rf-view="SalesmanPortal" style={{ maxWidth: '850px', width: '100%', margin: '0 auto', paddingBottom: '60px', overflowX: 'hidden' }}>
       {/* Mobile-First Header */}
-      <div style={{
+      <div data-rf-part="heading" style={{
         backgroundColor: '#1e293b',
         color: '#ffffff',
         padding: '20px',
@@ -1220,7 +1320,51 @@ export const SalesmanPortal: React.FC = () => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setShowPrevSalesModal(true)}
+            title="Search previous sales by product name, SKU, or customer without knowing invoice number"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: '#0284c7',
+              color: '#ffffff',
+              border: '1px solid #38bdf8',
+              borderRadius: '8px',
+              padding: '8px 11px',
+              fontSize: '0.76rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <History size={13} /> Search Previous Sales
+          </button>
+
+          {canQuickAddProduct && (
+            <button
+              type="button"
+              onClick={openQuickProductModal}
+              title="Quick Add unregistered product with 0 stock and immediately add to bill"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                backgroundColor: '#059669',
+                color: '#ffffff',
+                border: '1px solid #34d399',
+                borderRadius: '8px',
+                padding: '8px 11px',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Plus size={13} /> Quick Add Product
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => loadData(true)}
@@ -1590,7 +1734,7 @@ export const SalesmanPortal: React.FC = () => {
       <div id="pos-customer-selection-section" className="card" style={{ marginBottom: '20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
           <h3 className="card-title" style={{ margin: 0 }}>
-            1. Select Customer / Shop (For Negotiated Rate History)
+            1. Customer · گاہک
           </h3>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
@@ -1638,7 +1782,7 @@ export const SalesmanPortal: React.FC = () => {
                 transition: 'all 0.15s ease'
               }}
             >
-              <UserCheck size={16} /> Walk-in Customer (Shop Counter)
+              <UserCheck size={16} /> Walk-in · نقد گاہک
             </button>
             <button
               type="button"
@@ -1670,7 +1814,7 @@ export const SalesmanPortal: React.FC = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', alignItems: 'end', width: '100%' }}>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label" style={{ fontWeight: 700, fontSize: '0.83rem', display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <Search size={14} style={{ color: '#0284c7' }} /> Quick Search Customer
+              <Search size={14} style={{ color: '#0284c7' }} /> Find customer · تلاش
             </label>
             <div style={{ position: 'relative' }}>
               <input
@@ -1708,7 +1852,7 @@ export const SalesmanPortal: React.FC = () => {
 
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label" style={{ fontWeight: 700, fontSize: '0.83rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>Choose Customer / Shop</span>
+              <span>Select customer · گاہک منتخب کریں</span>
               {customerSearchTerm && (
                 <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0284c7' }}>
                   ({filteredCustomers.length} matches found)
@@ -1856,17 +2000,18 @@ export const SalesmanPortal: React.FC = () => {
         )}
       </div>
 
+      <div data-rf-part="checkout">
       {/* STEP 2: SELECT PRODUCTS */}
-      <div className="card" style={{
+      <div data-rf-part="selection" className="card" style={{
         marginBottom: '20px',
         ...(fieldErrors.cart ? { border: '2px solid #ef4444', backgroundColor: '#fff5f5' } : {})
       }}>
         <div className="card-header" style={{ marginBottom: '12px' }}>
           <div>
-            <h3 className="card-title">2. Select Products</h3>
+            <h3 className="card-title">2. Products · مصنوعات</h3>
             {renderFieldErrorTag('cart')}
           </div>
-          <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Tap product to add with auto-pricing</span>
+          <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Tap to add · منتخب کریں</span>
         </div>
 
         {/* 🛢️ RECLAIMED LOOSE OIL DRUM BANNER (ڈرم کا کھلا آئل) - Displayed at very top */}
@@ -1939,16 +2084,19 @@ export const SalesmanPortal: React.FC = () => {
           </div>
         )}
 
+        {settings?.enableBarcodeScanner !== false && (
+          <ProductScanner label="Scan item · آئٹم شامل کریں" products={products} onProduct={addToCart} onBusy={setScanPending} />
+        )}
         <input
           type="text"
           className="form-control"
-          placeholder="Search by oil brand, viscosity, code (e.g. Total, 5W-40, Guard)..."
+          placeholder="Name, brand or SKU · نام یا کوڈ"
           value={searchProduct}
           onChange={(e) => setSearchProduct(e.target.value)}
           style={{ marginBottom: '14px', padding: '12px' }}
         />
 
-        <div style={{
+        <div data-rf-part="tiles" style={{
           maxHeight: '320px',
           overflowY: 'auto',
           display: 'flex',
@@ -2083,6 +2231,32 @@ export const SalesmanPortal: React.FC = () => {
                           {Number(p.currentStock)} {p.unit?.symbol || ''}
                         </b>
                       )}
+                      {Number(p.currentStock) < 0 && (
+                        <span style={{
+                          marginLeft: '6px',
+                          backgroundColor: '#dc2626',
+                          color: '#ffffff',
+                          padding: '1px 6px',
+                          borderRadius: '4px',
+                          fontSize: '0.68rem',
+                          fontWeight: 800,
+                        }}>
+                          NEGATIVE STOCK • Shortage: {Math.abs(Number(p.currentStock))} {p.unit?.symbol || 'Pcs'}
+                        </span>
+                      )}
+                      {Number(p.currentStock) === 0 && (
+                        <span style={{
+                          marginLeft: '6px',
+                          backgroundColor: '#fee2e2',
+                          color: '#991b1b',
+                          padding: '1px 6px',
+                          borderRadius: '4px',
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                        }}>
+                          OUT OF STOCK (Allowed)
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2140,13 +2314,58 @@ export const SalesmanPortal: React.FC = () => {
       </div>
 
       {/* STEP 3: ORDER ITEMS & PAYMENT */}
-      <div id="pos-order-cart-section" className="card" style={{ marginBottom: '24px' }}>
+      <div data-rq="" id="pos-order-cart-section" className="card" style={{ marginBottom: '24px' }}>
+        <style>{`
+@media screen {
+  #pos-order-cart-section[data-rq] {padding:12px!important; container-type:inline-size; min-width:0; font-variant-numeric:tabular-nums}
+  #pos-order-cart-section[data-rq] > h3 {justify-content:space-between;font-size:16px;margin-bottom:8px!important}
+  [data-rq] .rq-count {background:#eaf0f7;color:#274568;border-radius:6px;font-size:12px;padding:4px 8px}
+  [data-rq] .rq-date {padding:5px 8px!important;gap:5px!important;margin-bottom:7px!important}
+  [data-rq] .rq-date input {min-width:0!important;max-width:100%;height:34px!important;min-height:34px!important}
+  [data-rq] .rq-line {min-width:0;overflow-wrap:anywhere;margin:0!important;padding:8px 9px!important}
+  [data-rq] .rq-lines {gap:7px!important;margin-bottom:9px!important}
+  [data-rq] .rq-fields {grid-template-columns:minmax(0,1fr) minmax(122px,1.05fr) minmax(0,.96fr)!important;align-items:start!important;gap:6px!important}
+  [data-rq] .rq-fields > div {min-width:0}
+  [data-rq] .rq-fields :is(select,input,button) {min-width:0;min-height:34px!important;height:34px!important;padding-block:4px!important}
+  [data-rq] .rq-fields button {padding-inline:7px!important;flex-shrink:0}
+  [data-rq] .rq-fields input {padding-inline:5px!important}
+  [data-rq] .rq-fields input[type=number] {appearance:textfield}
+  [data-rq] .rq-fields input::-webkit-inner-spin-button {appearance:none}
+  [data-rq] .rq-remove {min-width:30px;min-height:32px}
+  [data-rq] details {margin:4px 0 0}
+  [data-rq] summary {cursor:pointer;color:#254e78;font-size:12px;line-height:1.55;padding:5px 1px;font-weight:650}
+  [data-rq] summary::marker {color:#cf620d}
+  [data-rq] summary strong {display:inline-block;color:#086c57;background:#e2f6ef;padding:1px 6px;border-radius:5px;margin-left:5px}
+  [data-rq] summary:focus-visible {outline:2px solid #2970ae}
+  [data-rq] details[open]>summary {background:#f2f6fb;margin-bottom:6px}
+  [data-rq] .rq-bill {padding:10px!important;margin-bottom:7px!important}
+  [data-rq] .rq-bill>div {margin-bottom:8px!important;gap:7px!important}
+  [data-rq] .rq-bill>div:first-child {padding-bottom:7px!important}
+  [data-rq] .rq-actions {position:sticky;bottom:0;z-index:2;padding:7px 0;background:white;box-shadow:0 -5px 12px #10213809;grid-template-columns:minmax(0,1fr) auto auto!important;gap:6px!important}
+  [data-rq] .rq-actions button {min-width:0;height:auto!important;font-size:13px!important;line-height:1.6!important;white-space:normal!important;padding:8px!important}
+  [data-rq] :is(button,summary,input,select,textarea) {scroll-margin-block:98px}
+}
+@container (max-width:350px) {
+  [data-rq] .rq-fields {grid-template-columns:minmax(0,1fr) minmax(120px,1fr)!important}
+  [data-rq] .rq-fields > div:first-child {grid-column:1/-1}
+  [data-rq] .rq-actions {position:static;grid-template-columns:1fr auto!important}
+  [data-rq] .rq-actions button:first-child {grid-column:1/-1}
+  [data-rq] .rq-date input {width:100%!important}
+}
+@media screen and (pointer:coarse) {
+  [data-rq] .rq-fields :is(select,input,button), [data-rq] .rq-remove {min-height:41px!important}
+  [data-rq] summary {padding-block:9px}
+}
+@media screen and (max-height:520px) {
+  [data-rq] .rq-actions {position:static}
+}
+`}</style>
         <h3 className="card-title" style={{ marginBottom: '14px' }}>
-          3. Order Basket & Negotiated Unit Rates
+          3. Order basket · آرڈر <span className="rq-count">{cart.length} {cart.length === 1 ? "item" : "items"}</span>
         </h3>
 
         {/* INVOICE DATE & TIME PICKER */}
-        <div style={{
+        <div className="rq-date" style={{
           backgroundColor: '#f8fafc',
           border: '1px solid #e2e8f0',
           borderRadius: '10px',
@@ -2161,7 +2380,7 @@ export const SalesmanPortal: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Clock size={16} color="#d97706" />
             <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#334155' }}>
-              Invoice Date & Time (بل کی تاریخ اور وقت):
+              Invoice time · وقت
             </span>
           </div>
           <input
@@ -2188,7 +2407,7 @@ export const SalesmanPortal: React.FC = () => {
             gap: '8px'
           }}>
             <span style={{ fontSize: '0.86rem', fontWeight: 800, color: '#92400e', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Bookmark size={16} /> 📋 Editing Saved Draft Order (Is order ko invoice banayein ya update karein)
+              <Bookmark size={16} /> Edit draft · مسودے میں تبدیلی
             </span>
             <button
               type="button"
@@ -2213,6 +2432,8 @@ export const SalesmanPortal: React.FC = () => {
 
         {/* DISCOUNT PANEL: Category-Wise or Full Bill Percentage Discount */}
         {cart.length > 0 && (
+          <details style={{marginBottom: 6}}>
+            <summary>Discounts · رعایت {appliedDiscountSummary && <strong>{appliedDiscountSummary}</strong>}</summary>
           <div style={{
             padding: '14px 16px',
             backgroundColor: '#f0fdf4',
@@ -2237,10 +2458,10 @@ export const SalesmanPortal: React.FC = () => {
                 </div>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: '#166534' }}>
-                    Discount Manager (% Raayat)
+                    Discount · رعایت
                   </h4>
                   <span style={{ fontSize: '0.74rem', color: '#15803d' }}>
-                    Category-wise ya Full Bill par percentage discount lagayein (automatically applied on products)
+                    Select bill, category or item.
                   </span>
                 </div>
               </div>
@@ -2264,7 +2485,7 @@ export const SalesmanPortal: React.FC = () => {
               {/* Scope: Full Bill vs Category vs Product */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#166534', marginBottom: '4px' }}>
-                  Discount Scope:
+                  Apply to · انتخاب
                 </label>
                 <select
                   className="form-control"
@@ -2325,7 +2546,7 @@ export const SalesmanPortal: React.FC = () => {
               {/* Discount % Input */}
               <div>
                 <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#166534', marginBottom: '4px' }}>
-                  Discount (% Percentage):
+                  Discount · رعایت (%)
                 </label>
                 <div style={{ position: 'relative' }}>
                   <input
@@ -2363,7 +2584,7 @@ export const SalesmanPortal: React.FC = () => {
                     whiteSpace: 'nowrap'
                   }}
                 >
-                  {parseFloat(discountPercent) > 0 ? `Apply ${discountPercent}%` : 'Apply (% darj karein)'}
+                  {parseFloat(discountPercent) > 0 ? `Apply ${discountPercent}%` : 'Apply · لاگو کریں'}
                 </button>
 
                 {appliedDiscountSummary && (
@@ -2388,29 +2609,30 @@ export const SalesmanPortal: React.FC = () => {
               </div>
             </div>
           </div>
+          </details>
         )}
 
         {cart.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8' }}>
-            Basket is empty. Select products above to calculate bill.
+            Scan or select a product · آئٹم شامل کریں
           </div>
         ) : (
           <div>
-            {/* Master Delivery Option Bar */}
+            {/* Master Delivery Option Bar (Compact) */}
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              padding: '8px 12px',
-              backgroundColor: '#f1f5f9',
-              borderRadius: '8px',
-              marginBottom: '12px',
-              border: '1px solid #e2e8f0',
+              padding: '5px 10px',
+              backgroundColor: '#f8fafc',
+              borderRadius: '7px',
+              marginBottom: '8px',
+              border: '1px solid #dfe5ec',
               flexWrap: 'wrap',
-              gap: '8px'
+              gap: '6px'
             }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155' }}>
-                📦 Delivery Status / امانت حوالگی:
+                Delivery · حوالگی
               </span>
               <div style={{ display: 'flex', gap: '6px' }}>
                 <button
@@ -2434,7 +2656,7 @@ export const SalesmanPortal: React.FC = () => {
                     cursor: 'pointer'
                   }}
                 >
-                  ✓ All Delivered (تمام ڈیلیور)
+                  Delivered · حوالے کر دیا
                 </button>
                 <button
                   type="button"
@@ -2457,12 +2679,12 @@ export const SalesmanPortal: React.FC = () => {
                     cursor: 'pointer'
                   }}
                 >
-                  ⏳ All Pending (تمام امانت)
+                  Pending · امانت
                 </button>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+            <div className="rq-lines" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
               {cart.map((item, index) => {
                 const conv = Number(item.product.conversionFactor) || 1;
                 const primaryLabel = item.product.primaryUnit?.name || item.product.primaryUnit?.symbol || 'Carton';
@@ -2494,51 +2716,73 @@ export const SalesmanPortal: React.FC = () => {
                   } catch (e) {}
                 }
                 return (
-                  <div
+                  <div className="rq-line"
                     key={`${item.product.id}-${index}`}
                     style={{
-                      padding: '14px',
-                      borderRadius: '10px',
-                      backgroundColor: '#f8fafc',
-                      border: '1px solid #e2e8f0'
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #dfe5ec',
+                      marginBottom: '4px'
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 700, fontSize: '0.95rem' }}>{item.product.name}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700, fontSize: '0.86rem', color: '#162840' }}>{item.product.name}</span>
                           {item.discountPercent && (
                             <span style={{
                               backgroundColor: '#dcfce7',
                               color: '#15803d',
                               border: '1px solid #86efac',
-                              padding: '2px 8px',
-                              borderRadius: '20px',
-                              fontSize: '0.72rem',
-                              fontWeight: 800
+                              padding: '1px 6px',
+                              borderRadius: '12px',
+                              fontSize: '0.68rem',
+                              fontWeight: 700
                             }}>
-                              -{item.discountPercent}% OFF
+                              -{item.discountPercent}%
                             </span>
                           )}
+                          <span style={{ fontSize: '0.7rem', color: '#63748a' }}>
+                            #{item.product.sku} • Stock: {Number(item.product.currentStock) || 0} {secondarySymbol}
+                          </span>
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                          Code: {item.product.sku} | Cat: {item.product.category?.name || 'Lubricant'}
-                          {item.discountPercent && (
-                            <span style={{ marginLeft: '6px', color: '#64748b', textDecoration: 'line-through' }}>
-                              Rate: Rs. {Number(item.originalPrice || item.standardRate).toLocaleString()}
-                            </span>
-                          )}
+                        {(() => {
+                          const availBase = Number(item.product.currentStock) || 0;
+                          const bonusQuantity = parseFloat(String(item.focQuantity || 0)) || 0;
+                          const sellBase = (itemQuantity + bonusQuantity) * (item.unitType === 'PRIMARY' ? conv : 1);
+                          const projectedBase = Math.round((availBase - sellBase) * 100) / 100;
+                          if (projectedBase >= 0) return null;
+                          return (
+                            <div style={{
+                              marginTop: '3px',
+                              padding: '2px 7px',
+                              borderRadius: '4px',
+                              backgroundColor: '#ffebeb',
+                              border: '1px solid #fecaca',
+                              color: '#b22f34',
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                            }}>
+                              <AlertTriangle size={11} />
+                              Projected: {projectedBase} {secondarySymbol} (Shortage: {Math.abs(projectedBase)}) — Allowed
+                            </div>
+                          );
+                        })()}
+                      </div>
+                      {/* Line Total */}
+                      <div style={{ textAlign: 'right', minWidth: '95px' }}>
+                        <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                          {item.quantity} {currentUnitSymbol} Total
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: '#0369a1', fontWeight: 700, marginTop: '2px' }}>
-                          Cost Rate: Rs. {effectivePurchasePrice.toLocaleString()} / {currentUnitSymbol}
-                          {effectivePurchasePrice > 0 && itemUnitPrice > 0 && (
-                            <span style={{ marginLeft: '6px', color: isBelowCost ? '#dc2626' : '#16a34a' }}>
-                              ({isBelowCost ? `⚠️ -Rs. ${lossPerUnit.toFixed(1)} Below Cost` : `+Rs. ${(itemUnitPrice - effectivePurchasePrice).toFixed(1)} Profit Margin`})
-                            </span>
-                          )}
+                        <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>
+                          Rs. {(itemUnitPrice * itemQuantity).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                         </div>
                       </div>
-                      <button
+                      <button className="rq-remove"
                         type="button"
                         onClick={() => removeFromCart(index)}
                         style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer' }}
@@ -2547,40 +2791,6 @@ export const SalesmanPortal: React.FC = () => {
                         <Trash2 size={16} />
                       </button>
                     </div>
-
-                    {/* Previous Rate Notification Badge */}
-                    {item.rateInfo && item.rateInfo.hasHistory ? (
-                      <div style={{
-                        padding: '6px 10px',
-                        backgroundColor: '#ecfdf5',
-                        border: '1px solid #a7f3d0',
-                        borderRadius: '6px',
-                        fontSize: '0.75rem',
-                        color: '#065f46',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        marginBottom: '10px'
-                      }}>
-                        <History size={14} color="#059669" />
-                        <span>
-                          <b>Customer Past Agreed Rate:</b> Rs. {item.rateInfo.suggestedRate.toLocaleString()} on{' '}
-                          {item.rateInfo.previousDate ? new Date(item.rateInfo.previousDate).toLocaleDateString() : 'Previous Order'}{' '}
-                          (Inv #{item.rateInfo.previousInvoice || 'N/A'})
-                        </span>
-                      </div>
-                    ) : (
-                      <div style={{
-                        padding: '4px 8px',
-                        backgroundColor: '#f1f5f9',
-                        borderRadius: '4px',
-                        fontSize: '0.75rem',
-                        color: '#64748b',
-                        marginBottom: '10px'
-                      }}>
-                        Standard catalog rate applied (No prior purchase history for this customer).
-                      </div>
-                    )}
 
                     {/* Multi-Price Inward Rate Alert */}
                     {batchPricing && Number(batchPricing.remainingBatchQty) > 0 && (
@@ -2651,7 +2861,7 @@ export const SalesmanPortal: React.FC = () => {
                     )}
 
                     {/* Unit Selector, Editable Rate, and Quantity */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '10px', alignItems: 'center' }}>
+                    <div className="rq-fields" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '10px', alignItems: 'center' }}>
                       {/* Unit Type (Primary vs Secondary) */}
                       <div>
                         <div style={{ fontSize: '0.7rem', color: '#64748b', marginBottom: '2px', fontWeight: 600 }}>Unit / Packaging</div>
@@ -2727,7 +2937,7 @@ export const SalesmanPortal: React.FC = () => {
                               border: '1.5px solid #cbd5e1',
                               backgroundColor: '#ffffff'
                             }}
-                            title="Direct quantity type karein ya + / - use karein"
+                            title="Enter quantity · مقدار درج کریں"
                           />
                           <button
                             type="button"
@@ -2773,15 +2983,6 @@ export const SalesmanPortal: React.FC = () => {
                         {renderFieldErrorTag(`price_${index}`)}
                       </div>
 
-                      {/* Line Total */}
-                      <div style={{ textAlign: 'right', minWidth: '95px' }}>
-                        <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                          {item.quantity} {currentUnitSymbol} Total
-                        </div>
-                        <div style={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>
-                          Rs. {(itemUnitPrice * itemQuantity).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
-                        </div>
-                      </div>
                     </div>
 
                     {/* Below Purchase Cost Warning Banner */}
@@ -2817,6 +3018,47 @@ export const SalesmanPortal: React.FC = () => {
                         }}>
                           Loss: -Rs. {totalLoss.toLocaleString()}
                         </span>
+                      </div>
+                    )}
+
+                    <details>
+                      <summary>
+                        FOC · امانت · ریٹ
+                        {Number(item.focQuantity || 0) > 0 && <strong>FOC +{item.focQuantity} {currentUnitSymbol}</strong>}
+                        {(item.pendingQuantity !== undefined ? Number(item.pendingQuantity) > 0 : item.deliveryStatus === 'PENDING_DELIVERY') && <strong>Pending {item.pendingQuantity ?? itemQuantity} {currentUnitSymbol}</strong>}
+                        {item.rateInfo?.hasHistory && <strong>Past rate Rs. {item.rateInfo.suggestedRate.toLocaleString()}</strong>}
+                      </summary>
+                    {/* Previous Rate Notification Badge */}
+                    {item.rateInfo && item.rateInfo.hasHistory ? (
+                      <div style={{
+                        padding: '6px 10px',
+                        backgroundColor: '#ecfdf5',
+                        border: '1px solid #a7f3d0',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        color: '#065f46',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        marginBottom: '10px'
+                      }}>
+                        <History size={14} color="#059669" />
+                        <span>
+                          <b>Customer Past Agreed Rate:</b> Rs. {item.rateInfo.suggestedRate.toLocaleString()} on{' '}
+                          {item.rateInfo.previousDate ? new Date(item.rateInfo.previousDate).toLocaleDateString() : 'Previous Order'}{' '}
+                          (Inv #{item.rateInfo.previousInvoice || 'N/A'})
+                        </span>
+                      </div>
+                    ) : (
+                      <div style={{
+                        padding: '4px 8px',
+                        backgroundColor: '#f1f5f9',
+                        borderRadius: '4px',
+                        fontSize: '0.75rem',
+                        color: '#64748b',
+                        marginBottom: '10px'
+                      }}>
+                        Standard catalog rate applied (No prior purchase history for this customer).
                       </div>
                     )}
 
@@ -3341,13 +3583,14 @@ export const SalesmanPortal: React.FC = () => {
                         </div>
                       );
                     })()}
+                    </details>
                   </div>
                 );
               })}
             </div>
 
             {/* Calculations Box */}
-            <div style={{
+            <div className="rq-bill" style={{
               padding: '18px',
               backgroundColor: '#f8fafc',
               border: '1.5px solid #e2e8f0',
@@ -3357,7 +3600,7 @@ export const SalesmanPortal: React.FC = () => {
               {/* Order and Udhar Breakdown */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginBottom: '14px', paddingBottom: '12px', borderBottom: '1px solid #cbd5e1' }}>
                 <div>
-                  <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Current Bill (Is Order Ka Total):</div>
+                  <div style={{ fontSize: '0.8rem', color: '#64748b' }}>Bill · موجودہ بل</div>
                   <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
                     Rs. {totalBill.toLocaleString()}
                   </div>
@@ -3365,7 +3608,7 @@ export const SalesmanPortal: React.FC = () => {
 
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                    {isWalkIn ? 'Khata / Udhar Balance:' : 'Sabqa Udhar (Previous Debt):'}
+                    Previous balance · سابقہ بقایا
                   </div>
                   <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#16a34a' }}>
                     {isWalkIn ? 'Rs. 0 (Cash Only)' : `Rs. ${previousDebt.toLocaleString()}`}
@@ -3376,7 +3619,7 @@ export const SalesmanPortal: React.FC = () => {
               {/* Total Payable (Bill + Sabqa Udhar) */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', backgroundColor: '#e2e8f0', padding: '10px 14px', borderRadius: '8px', flexWrap: 'wrap', gap: '8px' }}>
                 <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#1e293b' }}>
-                  {isWalkIn ? 'Kul Wajib-ul-Ada (Current Cash Bill):' : 'Kul Wajib-ul-Ada (Current Bill + Sabqa Udhar):'}
+                  Total due · کل واجب الادا
                 </span>
                 <span style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>
                   Rs. {totalPayableWithDebt.toLocaleString()}
@@ -3386,7 +3629,7 @@ export const SalesmanPortal: React.FC = () => {
               {/* Quick Pay Helper Buttons */}
               <div style={{ marginBottom: '14px' }}>
                 <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', marginBottom: '6px' }}>
-                  Quick Payment Shortcuts (Fauri Wasooli Button):
+                  Quick payment · فوری وصولی
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <button
@@ -3406,7 +3649,7 @@ export const SalesmanPortal: React.FC = () => {
                       cursor: 'pointer'
                     }}
                   >
-                    Pay Current Bill Only (Rs. {totalBill.toLocaleString()})
+                    Pay bill · Rs. {totalBill.toLocaleString()}
                   </button>
 
                   {!isWalkIn && previousDebt > 0 && (
@@ -3427,7 +3670,7 @@ export const SalesmanPortal: React.FC = () => {
                         cursor: 'pointer'
                       }}
                     >
-                      Clear All (Bill + Sabqa Udhar = Rs. {totalPayableWithDebt.toLocaleString()})
+                      Pay all · Rs. {totalPayableWithDebt.toLocaleString()}
                     </button>
                   )}
                 </div>
@@ -3437,7 +3680,7 @@ export const SalesmanPortal: React.FC = () => {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '14px', marginTop: '10px' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span>Payment Received / Wasool (Rs.) *</span>
+                    <span>Received · وصولی (Rs.) *</span>
                     {paymentMethod === 'SPLIT' && (
                       <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 800 }}>مخلوط کیش + بینک</span>
                     )}
@@ -3470,7 +3713,7 @@ export const SalesmanPortal: React.FC = () => {
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">طریقہ ادائیگی (Payment Mode)</label>
+                  <label className="form-label">Payment · طریقۂ ادائیگی</label>
                   <select
                     className="form-control"
                     value={paymentMethod}
@@ -3487,10 +3730,10 @@ export const SalesmanPortal: React.FC = () => {
                     }}
                     style={{ fontWeight: 700 }}
                   >
-                    <option value="CASH">💵 Cash Drawer / Counter (نقد کاؤنٹر)</option>
-                    <option value="ONLINE">🏦 Bank / Online Transfer (بینک / آن لائن)</option>
-                    <option value="CHEQUE">📑 Cheque (چیک)</option>
-                    <option value="SPLIT">🔀 مخلوط ادائیگی (Split: Cash + Bank)</option>
+                    <option value="CASH">Cash · نقد</option>
+                    <option value="ONLINE">Bank · بینک ٹرانسفر</option>
+                    <option value="CHEQUE">Cheque · چیک</option>
+                    <option value="SPLIT">Split · نقد اور بینک</option>
                   </select>
                 </div>
               </div>
@@ -3661,13 +3904,8 @@ export const SalesmanPortal: React.FC = () => {
                       }}
                     >
                       {isCounterSale ? <Store size={15} color="#059669" /> : <Truck size={15} color="#0284c7" />}
-                      {isCounterSale ? 'Counter Sale (دکان نقد سیل)' : 'Van Sale (فیلڈ وین سپلائی)'}
+                      {isCounterSale ? 'Counter · کاؤنٹر' : 'Van · وین'}
                     </label>
-                    <div style={{ fontSize: '0.76rem', color: isCounterSale ? '#047857' : '#64748b' }}>
-                      {isCounterSale 
-                        ? 'دکان کاؤنٹر سیل: کیش دراز اور کاؤنٹر سیلز ریکارڈ میں اندراج ہوگا۔' 
-                        : 'فیلڈ وین سپلائی: وین آرڈر اور وین سیلز ریکارڈ میں اندراج ہوگا۔'}
-                    </div>
                   </div>
                 </div>
                 <span 
@@ -3690,14 +3928,11 @@ export const SalesmanPortal: React.FC = () => {
                 }}>
                   <div style={{ fontWeight: 800, fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <CheckCircle size={20} color="#16a34a" />
-                    کھاتہ کلیئر: کوئی بقایا ادھار نہیں (Rs. 0)
-                  </div>
-                  <div style={{ fontSize: '0.82rem', marginTop: '4px', color: '#166534' }}>
-                    گاہک نے اپنا موجودہ بل اور سابقہ ادھار مکمل ادا کر دیا ہے۔
+                    Paid in full · بقایا صفر
                   </div>
                   {(parseFloat(String(receivedPayment)) || 0) > totalPayableWithDebt && (
                     <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px dashed #86efac', fontWeight: 800, fontSize: '0.92rem', color: '#047857' }}>
-                      Baqaya Wapsi (Change Return): Rs. {((parseFloat(String(receivedPayment)) || 0) - totalPayableWithDebt).toLocaleString()}
+                      Change · واپسی Rs. {((parseFloat(String(receivedPayment)) || 0) - totalPayableWithDebt).toLocaleString()}
                     </div>
                   )}
                 </div>
@@ -3711,53 +3946,50 @@ export const SalesmanPortal: React.FC = () => {
                   color: isCreditExceeded ? '#991b1b' : netRemainingDebt > previousDebt ? '#c2410c' : '#1e40af'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 800, fontSize: '0.98rem' }}>
-                    <span>بقایا واجب الادا (Net Customer Balance):</span>
+                    <span>Balance · بقایا</span>
                     <span style={{ fontSize: '1.15rem', fontWeight: 900, color: isCreditExceeded ? '#dc2626' : netRemainingDebt > previousDebt ? '#ea580c' : '#2563eb' }}>
                       Rs. {netRemainingDebt.toLocaleString()}
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.8rem', marginTop: '4px', fontWeight: 500 }}>
-                    {netRemainingDebt > previousDebt && (
-                      <span>نئی خریداری کا ادھار کھاتے میں شامل ہو کر کل واجب الادا رقم بن گئی ہے۔</span>
-                    )}
-                    {netRemainingDebt < previousDebt && (
-                      <span>سابقہ ادھار میں سے وصولی منہا ہو کر بقایا بیلنس اپ ڈیٹ ہو جائے گا۔</span>
-                    )}
-                    {netRemainingDebt === previousDebt && (
-                      <span>بل کی رقم نقد موصول ہو گئی، سابقہ کھاتہ بیلنس برقرار ہے۔</span>
-                    )}
-                  </div>
+                  {!isWalkIn && (
+                    <div lang="ur" dir="rtl" style={{ fontSize: '0.8rem', marginTop: 4 }}>
+                      {netRemainingDebt > previousDebt ? 'بقایا رقم کھاتے میں شامل ہوگی۔'
+                        : netRemainingDebt < previousDebt ? 'وصولی سابقہ بقایا سے منہا ہوگی۔' : 'سابقہ بقایا برقرار ہے۔'}
+                    </div>
+                  )}
                 </div>
               )}
 
-              {/* Walk-in Customer Credit Prohibition Banner */}
               {isWalkInCreditAttempt && (
-                <div style={{
-                  marginTop: '14px',
-                  padding: '14px 16px',
-                  borderRadius: '10px',
-                  backgroundColor: '#fef2f2',
-                  border: '2px solid #dc2626',
-                  color: '#991b1b'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <AlertCircle size={20} color="#dc2626" />
-                      <span style={{ fontWeight: 800, fontSize: '0.92rem' }}>
-                        واک اِن کاؤنٹر پالیسی: ادھار بل جاری نہیں کیا جا سکتا
-                      </span>
-                    </div>
+                <div role="alert" style={{ marginTop: 10, padding: 10, borderRadius: 9, background: '#fef2f2',
+                  border: '1px solid #fca5a5', color: '#991b1b', fontSize: '0.8rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, flexWrap: 'wrap' }}>
+                    <AlertCircle size={16} /> Full payment required
+                    <span lang="ur" dir="rtl">نقد فروخت کے لیے مکمل رقم وصول کریں۔</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <button
                       type="button"
-                      onClick={() => setShowAddCustomerModal(true)}
-                      className="btn btn-primary btn-sm"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
+                      onClick={() => {
+                        setReceivedPayment(totalBill);
+                        if (fieldErrors.receivedPayment) setFieldErrors(prev => ({ ...prev, receivedPayment: '' }));
+                      }}
+                      style={{
+                        backgroundColor: '#16a34a',
+                        color: '#ffffff',
+                        border: 'none',
+                        padding: '6px 14px',
+                        borderRadius: '8px',
+                        fontSize: '0.8rem',
+                        fontWeight: 800,
+                        cursor: 'pointer'
+                      }}
                     >
-                      <UserPlus size={14} /> کھاتہ دار شامل کریں
+                      Pay full · Rs. {totalBill.toLocaleString()}
                     </button>
-                  </div>
-                  <div style={{ fontSize: '0.82rem', marginTop: '6px', lineHeight: 1.5, color: '#7f1d1d' }}>
-                    واک اِن گاہک کا مستقل کھاتہ موجود نہیں ہے۔ ادھار دینے کے لیے گاہک کو کسٹمر لسٹ میں درج کریں۔
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowAddCustomerModal(true)}>
+                      <UserPlus size={14} /> Add customer · نیا کھاتہ
+                    </button>
                   </div>
                 </div>
               )}
@@ -3829,6 +4061,7 @@ export const SalesmanPortal: React.FC = () => {
               )}
             </div>
 
+            <details><summary>Notes · نوٹ {notes && <strong>Added</strong>}</summary>
             <div className="form-group">
               <label className="form-label">Notes / Instructions</label>
               <input
@@ -3839,47 +4072,9 @@ export const SalesmanPortal: React.FC = () => {
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>
+            </details>
 
-            {isWalkInCreditAttempt && (
-              <div style={{
-                backgroundColor: '#fef2f2',
-                border: '1.5px solid #f87171',
-                borderRadius: '10px',
-                padding: '12px 16px',
-                marginBottom: '14px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '10px'
-              }}>
-                <div style={{ fontSize: '0.84rem', color: '#991b1b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <AlertCircle size={18} />
-                  <span>⛔ Walk-in Customer ko udhar mana hai. Poora cash wasool karein.</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReceivedPayment(totalBill);
-                    if (fieldErrors.receivedPayment) setFieldErrors(prev => ({ ...prev, receivedPayment: '' }));
-                  }}
-                  style={{
-                    backgroundColor: '#16a34a',
-                    color: '#ffffff',
-                    border: 'none',
-                    padding: '6px 14px',
-                    borderRadius: '8px',
-                    fontSize: '0.8rem',
-                    fontWeight: 800,
-                    cursor: 'pointer'
-                  }}
-                >
-                  ✓ Fauri Poora Cash (Rs. {totalBill.toLocaleString()}) Darj Karein
-                </button>
-              </div>
-            )}
-
-            <div style={{
+            <div className="rq-actions" style={{
               display: 'grid',
               gridTemplateColumns: 'minmax(200px, 1fr) auto auto',
               gap: '10px',
@@ -3888,7 +4083,7 @@ export const SalesmanPortal: React.FC = () => {
             }}>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || scanPending}
                 onClick={handleSubmitOrder}
                 className="btn btn-primary btn-lg"
                 style={{
@@ -3901,18 +4096,18 @@ export const SalesmanPortal: React.FC = () => {
                 }}
               >
                 {submitting ? (
-                  'Submitting Order to Server...'
+                  'Saving · محفوظ ہو رہا ہے'
                 ) : isWalkInCreditAttempt ? (
                   <>
-                    <AlertCircle size={18} /> واک اِن: مکمل نقد وصولی درج کریں
+                    <AlertCircle size={18} /> Payment due · وصولی باقی ہے
                   </>
                 ) : isCreditExceeded ? (
                   <>
-                    <AlertTriangle size={18} /> ادھار حد متجاوز: نقد وصول کریں یا حد بڑھائیں
+                    <AlertTriangle size={18} /> Credit limit reached · حد مکمل
                   </>
                 ) : (
                   <>
-                    <Send size={20} /> Submit & Sync Order Now
+                    <Send size={20} /> Submit order · آرڈر محفوظ کریں
                   </>
                 )}
               </button>
@@ -3920,7 +4115,7 @@ export const SalesmanPortal: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSaveAsDraft}
-                disabled={submitting || cart.length === 0}
+                disabled={submitting || scanPending || cart.length === 0}
                 style={{
                   backgroundColor: '#fef3c7',
                   color: '#92400e',
@@ -3953,7 +4148,7 @@ export const SalesmanPortal: React.FC = () => {
                     } catch (e) {}
                   }
                 }}
-                disabled={submitting || cart.length === 0}
+                disabled={submitting || scanPending || cart.length === 0}
                 style={{
                   backgroundColor: '#fee2e2',
                   color: '#b91c1c',
@@ -3975,6 +4170,7 @@ export const SalesmanPortal: React.FC = () => {
             </div>
           </div>
         )}
+      </div>
       </div>
 
       {/* Quick Add Customer Modal */}
@@ -5201,6 +5397,265 @@ export const SalesmanPortal: React.FC = () => {
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* QUICK ADD UNREGISTERED PRODUCT MODAL */}
+      {showQuickProductModal && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1300, padding: '14px',
+          }}
+          onClick={() => setShowQuickProductModal(false)}
+        >
+          <div
+            style={{
+              backgroundColor: '#ffffff', borderRadius: '10px', width: '100%', maxWidth: '480px',
+              maxHeight: '90dvh', overflowY: 'auto', boxShadow: '0 20px 50px rgba(15,23,42,0.28)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid #e2e8f0' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>Quick Add Product (0 Opening Stock)</h3>
+                <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Creates product cleanly and adds directly to cart (allows negative stock sale)</div>
+              </div>
+              <button type="button" onClick={() => setShowQuickProductModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleQuickCreateProduct} style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {quickProdError && (
+                <div style={{ padding: '8px 10px', borderRadius: '6px', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '0.8rem', fontWeight: 600 }}>
+                  {quickProdError}
+                </div>
+              )}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, marginBottom: '3px' }}>Product Name *</label>
+                <input
+                  type="text"
+                  required
+                  className="form-control"
+                  value={quickProdForm.name}
+                  onChange={(e) => setQuickProdForm({ ...quickProdForm, name: e.target.value })}
+                  placeholder="e.g. Shell Helix 10W-40 4L"
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, marginBottom: '3px' }}>SKU / Code *</label>
+                  <input
+                    type="text"
+                    required
+                    className="form-control"
+                    value={quickProdForm.sku}
+                    onChange={(e) => setQuickProdForm({ ...quickProdForm, sku: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, marginBottom: '3px' }}>Brand *</label>
+                  <input
+                    type="text"
+                    required
+                    className="form-control"
+                    value={quickProdForm.brand}
+                    onChange={(e) => setQuickProdForm({ ...quickProdForm, brand: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, marginBottom: '3px' }}>Category *</label>
+                  <select
+                    required
+                    className="form-control"
+                    value={quickProdForm.categoryId}
+                    onChange={(e) => setQuickProdForm({ ...quickProdForm, categoryId: e.target.value })}
+                  >
+                    {quickCategories.map((c: any) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, marginBottom: '3px' }}>Base Unit *</label>
+                  <select
+                    required
+                    className="form-control"
+                    value={quickProdForm.unitId}
+                    onChange={(e) => setQuickProdForm({ ...quickProdForm, unitId: e.target.value })}
+                  >
+                    {quickUnits.map((u: any) => (
+                      <option key={u.id} value={u.id}>{u.name} ({u.symbol})</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, marginBottom: '3px' }}>Sale Price (Rs.) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                    className="form-control"
+                    value={quickProdForm.salePrice}
+                    onChange={(e) => setQuickProdForm({ ...quickProdForm, salePrice: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 600, marginBottom: '3px' }}>Est. Cost (0 if unknown)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    className="form-control"
+                    value={quickProdForm.purchasePrice}
+                    onChange={(e) => setQuickProdForm({ ...quickProdForm, purchasePrice: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+                <button type="button" onClick={() => setShowQuickProductModal(false)} className="btn btn-outline">Cancel</button>
+                <button type="submit" disabled={quickProdSaving} className="btn btn-primary">
+                  {quickProdSaving ? 'Creating...' : 'Create & Add to Cart'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* SEARCH PREVIOUS SALES MODAL (Product Return Lookup without Invoice #) */}
+      {showPrevSalesModal && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1300, padding: '14px',
+          }}
+          onClick={() => setShowPrevSalesModal(false)}
+        >
+          <div
+            style={{
+              backgroundColor: '#ffffff', borderRadius: '10px', width: '100%', maxWidth: '860px',
+              maxHeight: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden',
+              boxShadow: '0 20px 50px rgba(15,23,42,0.28)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid #e2e8f0' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>Search Previous Sales (Returns & History Lookup)</h3>
+                <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Type product name, SKU, brand, customer, or invoice # to find past invoices</div>
+              </div>
+              <button type="button" onClick={() => setShowPrevSalesModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSearchPrevSales} style={{ padding: '12px 18px', backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', gap: '8px' }}>
+              <input
+                type="text"
+                className="form-control"
+                placeholder="e.g. Shell, Guard Brake Oil, Qamar Auto, ROT-INV..."
+                value={prevSalesQuery}
+                onChange={(e) => setPrevSalesQuery(e.target.value)}
+                autoFocus
+              />
+              <button type="submit" disabled={prevSalesLoading} className="btn btn-primary" style={{ whiteSpace: 'nowrap' }}>
+                {prevSalesLoading ? 'Searching...' : 'Search'}
+              </button>
+            </form>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px' }}>
+              {!prevSalesSearched ? (
+                <div style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontSize: '0.85rem' }}>
+                  Enter a product name, SKU, brand, or customer to view matching historical sales.
+                </div>
+              ) : prevSalesLoading ? (
+                <div style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontSize: '0.85rem' }}>
+                  Searching historical invoices...
+                </div>
+              ) : prevSalesResults.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '24px', color: '#64748b', fontSize: '0.85rem' }}>
+                  No matching historical sales found for &ldquo;{prevSalesQuery}&rdquo;.
+                </div>
+              ) : (
+                <div className="table-container" style={{ marginBottom: 0 }}>
+                  <table className="data-table" style={{ fontSize: '0.78rem' }}>
+                    <thead>
+                      <tr>
+                        <th>Invoice #</th>
+                        <th>Date</th>
+                        <th>Customer</th>
+                        <th>Matching Items (Qty • Rate)</th>
+                        <th style={{ textAlign: 'right' }}>Net Bill</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {prevSalesResults.map((s: any) => {
+                        const allItemsReturned = (s.items || []).length > 0 && (s.items || []).every((it: any) => {
+                          const soldQty = Number(it.quantity || 0);
+                          const retQty = (s.salesReturns || []).reduce((sum: number, ret: any) => {
+                            return sum + (ret.items || [])
+                              .filter((ri: any) => ri.productId === it.productId)
+                              .reduce((rs: number, ri: any) => rs + Number(ri.quantity || 0), 0);
+                          }, 0);
+                          return soldQty - retQty <= 0;
+                        });
+                        return (
+                        <tr key={s.id}>
+                          <td className="font-mono" style={{ fontWeight: 700, color: '#d97706' }}>{s.invoiceNumber}</td>
+                          <td>{new Date(s.saleDate).toLocaleDateString('en-GB')}</td>
+                          <td style={{ fontWeight: 600 }}>{s.customer?.shopName || 'Walk-in'}</td>
+                          <td>
+                            {(s.items || []).map((it: any) => {
+                              const soldQty = Number(it.quantity || 0);
+                              const returnedQty = (s.salesReturns || []).reduce((sum: number, ret: any) => {
+                                return sum + (ret.items || [])
+                                  .filter((ri: any) => ri.productId === it.productId)
+                                  .reduce((rs: number, ri: any) => rs + Number(ri.quantity || 0), 0);
+                              }, 0);
+                              const returnableQty = Math.max(0, soldQty - returnedQty);
+                              return (
+                                <div key={it.id} style={{ fontSize: '0.73rem', marginBottom: '2px' }}>
+                                  <strong>{it.product?.name || 'Item'}</strong>: Sold <b>{soldQty}</b> × Rs. {Number(it.unitPrice).toLocaleString()}
+                                  <span style={{ color: returnedQty > 0 ? '#b45309' : '#64748b', marginLeft: '5px', fontWeight: returnedQty > 0 ? 700 : 500 }}>
+                                    • Returned: {returnedQty}
+                                  </span>
+                                  <span style={{ color: returnableQty > 0 ? '#15803d' : '#dc2626', marginLeft: '5px', fontWeight: 700 }}>
+                                    • Returnable: {returnableQty}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </td>
+                          <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                            Rs. {Number(s.netAmount || 0).toLocaleString()}
+                          </td>
+                          <td><span className={`badge ${allItemsReturned ? 'badge-danger' : Number(s.remainingBalance) > 0 ? 'badge-warning' : 'badge-success'}`}>{allItemsReturned ? 'FULLY RETURNED' : Number(s.remainingBalance) > 0 ? 'CREDIT' : 'PAID'}</span></td>
+                          <td>
+                            {allItemsReturned ? (
+                              <button type="button" disabled className="btn btn-outline btn-sm" style={{ opacity: 0.5, cursor: 'not-allowed', whiteSpace: 'nowrap' }}>
+                                Fully Returned
+                              </button>
+                            ) : (
+                              <a href={`/sales?search=${encodeURIComponent(s.invoiceNumber)}`} className="btn btn-outline btn-sm" style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                                Open / Return
+                              </a>
+                            )}
+                          </td>
+                        </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </div>

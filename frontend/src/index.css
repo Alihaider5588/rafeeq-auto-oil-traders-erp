@@ -3,59 +3,57 @@
 @font-face {
   font-family: 'Jameel Noori Nastaleeq';
   src: local('Jameel Noori Nastaleeq'),
-       local('JameelNooriNastaleeq'),
-       url('https://cdn.jsdelivr.net/gh/urdutext/jameel-noori-nastaleeq/JameelNooriNastaleeq.woff2') format('woff2'),
-       url('https://cdn.jsdelivr.net/gh/urdutext/jameel-noori-nastaleeq/JameelNooriNastaleeq.woff') format('woff');
+       local('JameelNooriNastaleeq');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
 }
 
 :root {
-  /* Refined Luxury Petroleum Amber Gold & Carbon Palette */
-  --primary: #f59e0b; /* Luminous Golden Amber */
-  --primary-hover: #d97706;
-  --primary-light: #fef3c7;
-  --primary-subtle: #fffbeb;
-  --primary-dark: #b45309;
-  --primary-gradient: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  --gold-glow: 0 4px 20px -2px rgba(245, 158, 11, 0.35);
+  /* Authoritative RafiqPOS.html Design Tokens */
+  --primary: #ff812b;
+  --primary-hover: #ffa55e;
+  --primary-light: #fff1dd;
+  --primary-subtle: #fff8f0;
+  --primary-dark: #ea731d;
+  --primary-gradient: #ff812b;
+  --gold-glow: 0 2px 6px rgba(255, 129, 43, 0.25);
 
-  --secondary: #0a0e1a; /* Executive Midnight Obsidian */
-  --secondary-light: #151d30;
-  --secondary-lighter: #23304e;
-  --secondary-card: #111827;
-  --secondary-gradient: linear-gradient(135deg, #0a0e1a 0%, #151d30 100%);
+  --secondary: #102138;
+  --secondary-light: #1e3450;
+  --secondary-lighter: #293c53;
+  --secondary-card: #102138;
+  --secondary-gradient: #102138;
 
-  --accent: #3b82f6; /* Modern Tech Sapphire */
-  --accent-success: #10b981; /* Emerald Green */
-  --accent-warning: #f97316; /* Tangerine Alert */
-  --accent-danger: #ef4444; /* Vivid Crimson */
-  --accent-purple: #8b5cf6; /* Royal Violet */
+  --accent: #235a97;
+  --accent-success: #08795f;
+  --accent-warning: #96500c;
+  --accent-danger: #bf3735;
+  --accent-purple: #23466d;
 
-  --bg-main: #f8fafc;
+  --bg-main: #f4f6f9;
   --bg-card: #ffffff;
-  --bg-muted: #f1f5f9;
-  --bg-glass: rgba(255, 255, 255, 0.85);
+  --bg-muted: #f7f9fc;
+  --bg-glass: #ffffff;
 
-  --text-main: #0f172a;
-  --text-muted: #64748b;
-  --text-light: #94a3b8;
+  --text-main: #162840;
+  --text-muted: #63748a;
+  --text-light: #748598;
   --text-white: #ffffff;
 
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --border-gold: rgba(245, 158, 11, 0.3);
+  --border: #dfe5ec;
+  --border-strong: #c8d2df;
+  --border-gold: rgba(255, 129, 43, 0.35);
 
-  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.04);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.05);
-  --shadow-lg: 0 10px 20px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.04);
-  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.06);
+  --shadow-sm: 0 2px 3px rgba(18, 45, 73, 0.03);
+  --shadow-md: 0 4px 10px rgba(18, 45, 73, 0.06);
+  --shadow-lg: 0 10px 24px rgba(18, 45, 73, 0.09);
+  --shadow-xl: 0 20px 60px rgba(7, 24, 40, 0.18);
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
-  --radius-xl: 26px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 13px;
+  --radius-xl: 16px;
 }
 
 * {
@@ -71,13 +69,13 @@
   line-height: 1.8;
 }
 
-/* Automatic detection for Urdu Unicode range */
+/* Automatic detection for Urdu Unicode range (local font + Google Noto Nastaliq Urdu, zero 404s) */
 @font-face {
   font-family: 'NastaleeqFallback';
   unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
   src: local('Jameel Noori Nastaleeq'),
        local('JameelNooriNastaleeq'),
-       url('https://cdn.jsdelivr.net/gh/urdutext/jameel-noori-nastaleeq/JameelNooriNastaleeq.woff2') format('woff2');
+       local('Noto Nastaliq Urdu');
 }
 
 body, html, div, span, p, h1, h2, h3, h4, h5, h6, input, select, textarea, button {
@@ -142,12 +140,12 @@ button, a, .btn, [role="button"], select, label, input[type="checkbox"], input[t
 }
 
 .sidebar {
-  width: 260px;
+  width: 225px;
   height: 100vh;
   height: 100dvh;
   position: sticky;
   top: 0;
-  background-color: var(--secondary);
+  background-color: #102138;
   color: #f8fafc;
   display: flex;
   flex-direction: column;
@@ -257,29 +255,29 @@ button, a, .btn, [role="button"], select, label, input[type="checkbox"], input[t
   overflow-wrap: break-word;
 }
 
-/* Card System */
+/* Card System — Restrained Enterprise Surface */
 .card {
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 16px 18px;
   box-shadow: var(--shadow-sm);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: border-color 0.15s ease;
 }
 
 .card:hover {
-  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
 }
 
 .card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .card-title {
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--secondary);
   display: flex;
@@ -287,59 +285,55 @@ button, a, .btn, [role="button"], select, label, input[type="checkbox"], input[t
   gap: 8px;
 }
 
-/* KPI Stat Cards */
+/* KPI Stat Cards — Compact Tabular Enterprise Metrics */
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 18px;
-  margin-bottom: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
 .stat-card {
   background: #ffffff;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 20px;
+  border-radius: var(--radius-md);
+  padding: 15px 18px;
   position: relative;
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stat-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }
 
 .stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
+  display: none;
 }
 
-.stat-card.amber::before { background: var(--primary); }
-.stat-card.emerald::before { background: var(--accent-success); }
-.stat-card.blue::before { background: var(--accent); }
-.stat-card.crimson::before { background: var(--accent-danger); }
-.stat-card.purple::before { background: var(--accent-purple); }
-
 .stat-label {
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--text-muted);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .stat-value {
-  font-size: 1.6rem;
+  font-size: 1.4rem;
   font-weight: 800;
   color: var(--secondary);
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-sub {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
-  margin-top: 6px;
+  margin-top: 4px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -362,8 +356,13 @@ button, a, .btn, [role="button"], select, label, input[type="checkbox"], input[t
 }
 
 .btn-primary {
-  background-color: var(--primary);
-  color: #ffffff;
+  background-color: #ff812b;
+  color: #1b2431;
+  border-color: #fa7e26;
+}
+.btn-primary:hover {
+  background-color: #ffa55e;
+  color: #102138;
 }
 .btn-primary:hover {
   background-color: var(--primary-hover);
@@ -509,21 +508,26 @@ table.data-table {
 }
 
 table.data-table th {
-  background-color: #f8fafc;
-  padding: 12px 16px;
-  font-size: 0.775rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: #f1f5f9;
+  padding: 10px 12px;
+  font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-  border-bottom: 1px solid var(--border);
+  letter-spacing: 0.04em;
+  color: #334155;
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
 }
 
 table.data-table td {
-  padding: 14px 16px;
-  font-size: 0.875rem;
+  padding: 9px 12px;
+  font-size: 0.83rem;
   border-bottom: 1px solid var(--border);
   color: var(--secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 table.data-table tbody tr:hover {

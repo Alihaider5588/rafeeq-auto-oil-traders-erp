@@ -157,7 +157,7 @@ export const exportSalesPDF = (sales: Sale[], subtitle: string = 'All Sales') =>
   const tableData = sales.map((s, idx) => {
     const bill = Number(s.netAmount || 0);
     const rec = Number(s.receivedAmount || 0);
-    const bal = Number(s.remainingBalance || 0);
+    const bal = Number(s.currentOutstanding ?? s.remainingBalance ?? 0);
 
     totalBill += bill;
     totalRec += rec;

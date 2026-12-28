@@ -1,3 +1,4 @@
+import { codeValue, productCodes, exposeCodes, withCodes, checkCodes, CodeConflict, codeFilters } from '../utils/productCodes';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../utils/prisma';
@@ -6,7 +7,7 @@ import { logAudit } from '../services/auditService';
 import { MovementType, Role } from '../types/enums';
 import { Prisma } from '@prisma/client';
 
-const productSchema = z.object({
+const productSchema = productCodes.extend({
   name: z.string().min(1, 'Product name is required'),
   sku: z.string().min(1, 'SKU is required'),
   categoryId: z.string().min(1, 'Category is required'),
@@ -46,20 +47,27 @@ export const getProducts = async (req: AuthenticatedRequest, res: Response): Pro
     const skip = (pageNum - 1) * limitNum;
     const shouldIncludeImages = includeImages === 'true';
 
-    const isDefaultRequest = !search && !categoryId && !brand && !lowStock && !showOnWebsite && !showInCatalog && pageNum === 1 && !shouldIncludeImages;
+    const scan = typeof req.query.scan === 'string' ? req.query.scan.trim() : '';
+    if (req.query.scan !== undefined && (!scan || !codeValue.safeParse(scan).success)) {
+      res.status(400).json({ success: false, message: 'Invalid scan code' });
+      return;
+    }
+    const isDefaultRequest = !scan && !search && !categoryId && !brand && !lowStock && !showOnWebsite && !showInCatalog && pageNum === 1 && !shouldIncludeImages;
     if (isDefaultRequest && cachedAllProducts && Date.now() - cachedAllProductsTime < PRODUCTS_CACHE_TTL) {
-      res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=120');
+      res.setHeader('Cache-Control', 'private, no-cache');
       res.json(cachedAllProducts);
       return;
     }
 
     const where: Prisma.ProductWhereInput = {};
 
-    if (search && typeof search === 'string' && search.trim().length > 0) {
+    if (scan) where.OR = codeFilters(scan);
+    else if (search && typeof search === 'string' && search.trim().length > 0) {
       const q = search.trim();
       where.OR = [
         { name: { contains: q } },
         { sku: { contains: q } },
+        ...codeFilters(q).slice(1),
         { brand: { contains: q } },
       ];
     }
@@ -134,7 +142,7 @@ export const getProducts = async (req: AuthenticatedRequest, res: Response): Pro
 
     const responseData = {
       success: true,
-      data: filteredProducts,
+      data: filteredProducts.map(exposeCodes),
       pagination: {
         total: totalCount,
         page: pageNum,
@@ -148,7 +156,7 @@ export const getProducts = async (req: AuthenticatedRequest, res: Response): Pro
       cachedAllProductsTime = Date.now();
     }
 
-    res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=120');
+    res.setHeader('Cache-Control', scan ? 'no-store' : 'private, no-cache');
     res.json(responseData);
   } catch (error) {
     console.error('getProducts error:', error);
@@ -177,7 +185,7 @@ export const getProductById = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
-    res.json({ success: true, product });
+    res.json({ success: true, product: exposeCodes(product) });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to retrieve product' });
   }
@@ -208,6 +216,7 @@ export const createProduct = async (req: AuthenticatedRequest, res: Response): P
     }
 
     const product = await prisma.$transaction(async (tx) => {
+      await checkCodes(tx, data, data.sku.trim());
       const created = await tx.product.create({
         data: {
           name: data.name.trim(),
@@ -224,7 +233,7 @@ export const createProduct = async (req: AuthenticatedRequest, res: Response): P
           openingStock: new Prisma.Decimal(data.openingStock),
           currentStock: new Prisma.Decimal(data.openingStock),
           description: data.description?.trim() || null,
-          specifications: data.specifications?.trim() || null,
+          specifications: withCodes(data.specifications, data),
           imageUrl: data.imageUrl?.trim() || null,
           showOnWebsite: data.showOnWebsite,
           showInCatalog: data.showInCatalog,
@@ -252,7 +261,7 @@ export const createProduct = async (req: AuthenticatedRequest, res: Response): P
       }
 
       return created;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     await logAudit({
       userId: req.user?.id,
@@ -264,8 +273,12 @@ export const createProduct = async (req: AuthenticatedRequest, res: Response): P
     });
 
     clearProductsCache();
-    res.status(201).json({ success: true, product });
+    res.status(201).json({ success: true, product: exposeCodes(product) });
   } catch (error) {
+    if (error instanceof CodeConflict) {
+      res.status(409).json({ success: false, message: error.message });
+      return;
+    }
     console.error('createProduct error:', error);
     res.status(500).json({ success: false, message: 'Failed to create product' });
   }
@@ -297,22 +310,28 @@ export const updateProduct = async (req: AuthenticatedRequest, res: Response): P
       updateData.currentStock = new Prisma.Decimal(body.currentStock);
     }
     if (body.description !== undefined) updateData.description = body.description ? body.description.trim() : null;
-    if (body.specifications !== undefined) updateData.specifications = body.specifications ? body.specifications.trim() : null;
+    const parsedCodes = productCodes.safeParse(body);
+    if (!parsedCodes.success) {
+      res.status(400).json({ success: false, message: 'Invalid barcode or QR code' });
+      return;
+    }
     if (body.imageUrl !== undefined) updateData.imageUrl = body.imageUrl ? body.imageUrl.trim() : null;
     if (body.showOnWebsite !== undefined) updateData.showOnWebsite = Boolean(body.showOnWebsite);
     if (body.showInCatalog !== undefined) updateData.showInCatalog = Boolean(body.showInCatalog);
     if (body.showPublicPrice !== undefined) updateData.showPublicPrice = Boolean(body.showPublicPrice);
     if (body.isActive !== undefined) updateData.isActive = Boolean(body.isActive);
 
-    const product = await prisma.product.update({
-      where: { id },
-      data: updateData,
-      include: {
-        category: true,
-        unit: true,
-        primaryUnit: true,
-      },
-    });
+    const product = await prisma.$transaction(async tx => {
+      if (body.specifications !== undefined || body.barcode !== undefined || body.qrCode !== undefined) {
+        const current = exposeCodes(await tx.product.findUniqueOrThrow({ where: { id }, select: { specifications: true } }));
+        const codes = { ...current, ...parsedCodes.data };
+        await checkCodes(tx, codes, undefined, id);
+        updateData.specifications = withCodes(body.specifications === undefined ? current.specifications : body.specifications, codes);
+      }
+      return tx.product.update({
+        where: { id }, data: updateData, include: { category: true, unit: true, primaryUnit: true },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     await logAudit({
       userId: req.user?.id,
@@ -324,8 +343,12 @@ export const updateProduct = async (req: AuthenticatedRequest, res: Response): P
     });
 
     clearProductsCache();
-    res.json({ success: true, product });
+    res.json({ success: true, product: exposeCodes(product) });
   } catch (error) {
+    if (error instanceof CodeConflict) {
+      res.status(409).json({ success: false, message: error.message });
+      return;
+    }
     console.error('updateProduct error:', error);
     res.status(500).json({ success: false, message: 'Failed to update product' });
   }

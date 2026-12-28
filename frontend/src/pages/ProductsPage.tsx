@@ -1,3 +1,5 @@
+import '../rafiq-workspace.css';
+import { ProductScanner, useScannerEnabled } from '../components/ProductScanner';
 import React, { useEffect, useState } from 'react';
 import api, { getMediaUrl } from '../services/api';
 import { Product, Category, Unit } from '../types';
@@ -8,6 +10,9 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { exportStockAlertsPDF } from '../utils/stockAlertPdf';
 import { exportProductsPDF } from '../utils/pdfExportUtils';
+import { buildProductsDataset, buildStockAlertsDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
 
 export const ProductsPage: React.FC = () => {
   const { user } = useAuth();
@@ -15,6 +20,7 @@ export const ProductsPage: React.FC = () => {
   const hasCustomPerms = Boolean(user?.permissions && Array.isArray(user.permissions) && user.permissions.length > 0);
   const canEditProduct = isAdmin || (hasCustomPerms ? Boolean(user?.permissions?.includes('action:edit_product')) : user?.role === 'OPERATOR');
   const canDeleteProduct = isAdmin || (hasCustomPerms ? Boolean(user?.permissions?.includes('action:delete_product')) : false);
+  const scannerEnabled = useScannerEnabled();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
@@ -39,6 +45,7 @@ export const ProductsPage: React.FC = () => {
   const [formData, setFormData] = useState({
     name: '',
     sku: '',
+    barcode: '', qrCode: '',
     categoryId: '',
     brand: '',
     unitId: '', // Secondary / Base unit
@@ -86,6 +93,7 @@ export const ProductsPage: React.FC = () => {
   const [operationError, setOperationError] = useState('');
   const [operationSuccess, setOperationSuccess] = useState('');
   const [showLowStockOnly, setShowLowStockOnly] = useState<boolean>(false);
+  const [showNegativeOnly, setShowNegativeOnly] = useState<boolean>(false);
 
   const triggerOperationError = (msg: string) => {
     setOperationError(msg);
@@ -108,11 +116,11 @@ export const ProductsPage: React.FC = () => {
     loadMetadata();
   }, [selectedCategory]);
 
-  const loadProducts = async (force: boolean = false) => {
+  const loadProducts = async (force: boolean = false, query = search, category = selectedCategory) => {
     try {
       const now = Date.now();
       const CACHE_TTL = 30 * 1000; // 30 seconds fresh cache to avoid stale stock display while conserving network
-      const isDefault = !search && !selectedCategory && !showLowStockOnly;
+      const isDefault = !query && !category && !showLowStockOnly;
 
       if (!force && isDefault) {
         const cachedStr = sessionStorage.getItem('rot_cached_products');
@@ -129,7 +137,7 @@ export const ProductsPage: React.FC = () => {
 
       setLoading(true);
       const res = await api.get('/products', {
-        params: { search, categoryId: selectedCategory || undefined, limit: 2000 },
+        params: { search: query, categoryId: category || undefined, limit: 2000 },
       });
       const data = res.data.data || [];
       setProducts(data);
@@ -382,6 +390,7 @@ export const ProductsPage: React.FC = () => {
     setFormData({
       name: '',
       sku: '',
+      barcode: '', qrCode: '',
       categoryId: categories[0]?.id || '',
       brand: '',
       unitId: activeUnits[0]?.id || '',
@@ -429,6 +438,7 @@ export const ProductsPage: React.FC = () => {
     setFormData({
       name: prod.name,
       sku: prod.sku,
+      barcode: prod.barcode || '', qrCode: prod.qrCode || '',
       categoryId: prod.categoryId,
       brand: prod.brand,
       unitId: prod.unitId,
@@ -641,6 +651,7 @@ export const ProductsPage: React.FC = () => {
       const payload: any = {
         name: formData.name.trim(),
         sku: formData.sku.trim(),
+        barcode: formData.barcode.trim(), qrCode: formData.qrCode.trim(),
         categoryId: formData.categoryId,
         brand: formData.brand.trim(),
         unitId: formData.unitId,
@@ -668,6 +679,7 @@ export const ProductsPage: React.FC = () => {
       }
 
       setShowAddEditModal(false);
+      sessionStorage.removeItem('rot_cached_products');
       triggerOperationSuccess(isEditing ? `Product "${formData.name}" kamyabi se update ho gaya!` : `Naya Product "${formData.name}" kamyabi se add ho gaya!`);
       loadProducts(true);
     } catch (err: any) {
@@ -769,12 +781,15 @@ export const ProductsPage: React.FC = () => {
   const totalCatalogCost = products.reduce((acc, p) => acc + (Number(p.currentStock || 0) * Number(p.purchasePrice || 0)), 0);
   const totalCatalogUnits = products.reduce((acc, p) => acc + Number(p.currentStock || 0), 0);
   const lowStockCount = products.filter((p) => Number(p.currentStock || 0) <= Number(p.minimumStockLevel || 0)).length;
-  const displayedProducts = showLowStockOnly
+  const negativeStockCount = products.filter((p) => Number(p.currentStock || 0) < 0).length;
+  const displayedProducts = showNegativeOnly
+    ? products.filter((p) => Number(p.currentStock || 0) < 0)
+    : showLowStockOnly
     ? products.filter((p) => Number(p.currentStock || 0) <= Number(p.minimumStockLevel || 0))
     : products;
 
   return (
-    <div>
+    <div data-rf-view="ProductsPage">
       {/* 100% Mobile Responsive Styles for Products Catalog & Add/Edit Modals */}
       <style>{`
         .prod-modal-overlay {
@@ -1000,7 +1015,7 @@ export const ProductsPage: React.FC = () => {
       )}
 
       {/* Page Title & Actions */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0 }}>Engine Oil, Lubricant & Filter Catalog</h1>
           <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0 0' }}>
@@ -1080,6 +1095,15 @@ export const ProductsPage: React.FC = () => {
         </div>
       </div>
 
+      {scannerEnabled && <ProductScanner label="Stock lookup · اسٹاک تلاش کریں" action="Find"
+        products={products} onProduct={product => {
+          setSearch(product.sku);
+          setShowLowStockOnly(false);
+          setShowNegativeOnly(false);
+          setSelectedCategory('');
+          setProducts([product]);
+        }} />}
+
       {/* Filter and Search Bar */}
       <div className="card" style={{ marginBottom: '20px', padding: '16px' }}>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1113,87 +1137,101 @@ export const ProductsPage: React.FC = () => {
               <Search size={16} /> Filter
             </button>
 
-            <button onClick={() => { setSearch(''); setSelectedCategory(''); setShowLowStockOnly(false); loadProducts(true); }} className="btn btn-outline" title="Reset Filters & Refresh">
+            <button onClick={() => { setSearch(''); setSelectedCategory(''); setShowLowStockOnly(false); setShowNegativeOnly(false); loadProducts(true, '', ''); }} className="btn btn-outline" title="Reset Filters & Refresh">
               <RefreshCw size={16} />
             </button>
           </div>
 
-          {/* Download Full Catalog PDF */}
-          <button
-            type="button"
-            onClick={() => {
+          {/* Multi-Format Products Inventory Export */}
+          <ExportDropdown
+            label={`Download Products (${displayedProducts.length})`}
+            variant="outline"
+            disabled={displayedProducts.length === 0}
+            onExportPDF={() => {
               const catName = categories.find(c => c.id === selectedCategory)?.name;
               exportProductsPDF(displayedProducts, catName ? `Category: ${catName}` : 'All Categories');
             }}
-            className="btn btn-outline"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '9px 14px',
-              borderRadius: '8px',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              color: '#0284c7',
-              borderColor: '#38bdf8',
-              backgroundColor: '#f0f9ff',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap'
+            onExportExcel={() => {
+              const catName = categories.find(c => c.id === selectedCategory)?.name || 'All Categories';
+              return exportDatasetToExcel(buildProductsDataset(displayedProducts, catName));
             }}
-            title="Download PDF of all displayed products with packaging and costs"
-          >
-            <Download size={15} /> Download Products PDF ({displayedProducts.length})
-          </button>
-
-          {/* Quick Low Stock Toggle Button */}
-          <button
-            type="button"
-            onClick={() => setShowLowStockOnly(!showLowStockOnly)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '9px 14px',
-              borderRadius: '8px',
-              border: showLowStockOnly ? '2px solid #ef4444' : '1.5px solid #fca5a5',
-              backgroundColor: showLowStockOnly ? '#ef4444' : '#fff1f2',
-              color: showLowStockOnly ? '#ffffff' : '#991b1b',
-              fontWeight: 800,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              boxShadow: showLowStockOnly ? '0 2px 8px rgba(239,68,68,0.3)' : 'none'
+            onExportWord={() => {
+              const catName = categories.find(c => c.id === selectedCategory)?.name || 'All Categories';
+              return exportDatasetToWord(buildProductsDataset(displayedProducts, catName));
             }}
-          >
-            <AlertTriangle size={15} />
-            {showLowStockOnly ? `Showing Low Stock Only (${lowStockCount}) - Reset` : `⚠️ Minimum Stock Alerts (${lowStockCount})`}
-          </button>
+          />
 
-          {lowStockCount > 0 && (
+          {/* Quick Negative Stock Filter Toggle */}
+          {negativeStockCount > 0 && (
             <button
               type="button"
               onClick={() => {
-                const lowList = products.filter((p) => Number(p.currentStock || 0) <= Number(p.minimumStockLevel || 0));
-                exportStockAlertsPDF(lowList, 'PRODUCTS CATALOGUE LOW STOCK ALERTS');
+                setShowNegativeOnly(!showNegativeOnly);
+                if (!showNegativeOnly) setShowLowStockOnly(false);
               }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '9px 14px',
-                borderRadius: '8px',
-                border: '1.5px solid #dc2626',
-                backgroundColor: '#dc2626',
-                color: '#ffffff',
-                fontWeight: 800,
-                fontSize: '0.82rem',
+                padding: '8px 12px',
+                borderRadius: '6px',
+                border: showNegativeOnly ? '2px solid #991b1b' : '1.5px solid #dc2626',
+                backgroundColor: showNegativeOnly ? '#991b1b' : '#fef2f2',
+                color: showNegativeOnly ? '#ffffff' : '#991b1b',
+                fontWeight: 700,
+                fontSize: '0.8rem',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
               }}
-              title="Download / Print PDF of Minimum Stock Items"
             >
-              <FileDown size={15} /> Low Stock PDF
+              <AlertCircle size={14} />
+              {showNegativeOnly ? `Negative Stock (${negativeStockCount}) - Reset` : `Negative Stock (${negativeStockCount})`}
             </button>
+          )}
+
+          {/* Quick Low Stock Toggle Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowLowStockOnly(!showLowStockOnly);
+              if (!showLowStockOnly) setShowNegativeOnly(false);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 12px',
+              borderRadius: '6px',
+              border: showLowStockOnly ? '2px solid #ef4444' : '1px solid #fca5a5',
+              backgroundColor: showLowStockOnly ? '#ef4444' : '#fff1f2',
+              color: showLowStockOnly ? '#ffffff' : '#991b1b',
+              fontWeight: 700,
+              fontSize: '0.8rem',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <AlertTriangle size={14} />
+            {showLowStockOnly ? `Low Stock (${lowStockCount}) - Reset` : `Min Stock Alerts (${lowStockCount})`}
+          </button>
+
+          {lowStockCount > 0 && (
+            <ExportDropdown
+              label="Low Stock Alerts"
+              variant="danger"
+              onExportPDF={() => {
+                const lowList = products.filter((p) => Number(p.currentStock || 0) <= Number(p.minimumStockLevel || 0));
+                exportStockAlertsPDF(lowList, 'PRODUCTS CATALOGUE LOW STOCK ALERTS');
+              }}
+              onExportExcel={() => {
+                const lowList = products.filter((p) => Number(p.currentStock || 0) <= Number(p.minimumStockLevel || 0));
+                return exportDatasetToExcel(buildStockAlertsDataset(lowList, 'Products Catalogue Low Stock Alerts'));
+              }}
+              onExportWord={() => {
+                const lowList = products.filter((p) => Number(p.currentStock || 0) <= Number(p.minimumStockLevel || 0));
+                return exportDatasetToWord(buildStockAlertsDataset(lowList, 'Products Catalogue Low Stock Alerts'));
+              }}
+            />
           )}
         </div>
       </div>
@@ -1440,8 +1478,22 @@ export const ProductsPage: React.FC = () => {
                             fontWeight: 700,
                             marginTop: '2px'
                           }}>
-                            Total: <b style={{ color: '#0f172a' }}>{stock.toLocaleString()} {p.unit?.symbol || 'Pcs'}</b>
+                            Total: <b style={{ color: stock < 0 ? '#dc2626' : '#0f172a' }}>{stock.toLocaleString()} {p.unit?.symbol || 'Pcs'}</b>
                           </div>
+                          {stock < 0 && (
+                            <div style={{
+                              fontSize: '0.68rem',
+                              color: '#ffffff',
+                              backgroundColor: '#dc2626',
+                              fontWeight: 800,
+                              marginTop: '3px',
+                              padding: '1px 6px',
+                              borderRadius: '4px',
+                              display: 'inline-block',
+                            }}>
+                              NEGATIVE STOCK • Shortage: {Math.abs(stock).toLocaleString()}
+                            </div>
+                          )}
                           {focMeta && Number(focMeta.available) > 0 && (
                             <div style={{
                               fontSize: '0.70rem',
@@ -1465,6 +1517,20 @@ export const ProductsPage: React.FC = () => {
                           fontWeight: 900
                         }}>
                           {stock.toLocaleString()} {p.unit?.symbol || 'Pcs'}
+                          {stock < 0 && (
+                            <div style={{
+                              fontSize: '0.68rem',
+                              color: '#ffffff',
+                              backgroundColor: '#dc2626',
+                              fontWeight: 800,
+                              marginTop: '3px',
+                              padding: '1px 6px',
+                              borderRadius: '4px',
+                              display: 'inline-block',
+                            }}>
+                              NEGATIVE STOCK • Shortage: {Math.abs(stock).toLocaleString()}
+                            </div>
+                          )}
                           {focMeta && Number(focMeta.available) > 0 && (
                             <div style={{
                               fontSize: '0.70rem',
@@ -1483,7 +1549,7 @@ export const ProductsPage: React.FC = () => {
                         </div>
                       )}
 
-                      {isOutOfStock ? (
+                      {stock === 0 ? (
                         <div style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -1496,9 +1562,9 @@ export const ProductsPage: React.FC = () => {
                           fontWeight: 900,
                           marginTop: '4px'
                         }}>
-                          ⛔ OUT OF STOCK
+                          OUT OF STOCK
                         </div>
-                      ) : isLowStock ? (
+                      ) : stock > 0 && isLowStock ? (
                         <div style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -1659,6 +1725,13 @@ export const ProductsPage: React.FC = () => {
                   />
                   {renderFieldErrorTag('sku')}
                 </div>
+              </div>
+
+              <div className="prod-grid-2">
+                <ProductScanner label="Barcode · بارکوڈ" value={formData.barcode}
+                  onChange={barcode => setFormData(prev => ({ ...prev, barcode }))} />
+                <ProductScanner label="QR code · کیو آر کوڈ" value={formData.qrCode}
+                  onChange={qrCode => setFormData(prev => ({ ...prev, qrCode }))} />
               </div>
 
               <div className="prod-grid-2">

@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { Vehicle, DailyDelivery, Product, User, RouteSchedule } from '../types';
@@ -491,8 +492,8 @@ export const DeliveryManagementPage: React.FC = () => {
   });
 
   return (
-    <div style={{ maxWidth: '1240px', margin: '0 auto', paddingBottom: '60px' }}>
-      <div style={{
+    <div data-rf-view="DeliveryManagementPage" style={{ maxWidth: '1240px', margin: '0 auto', paddingBottom: '60px' }}>
+      <div data-rf-part="heading" style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -599,7 +600,7 @@ export const DeliveryManagementPage: React.FC = () => {
         </div>
       )}
 
-      <div style={{
+      <div data-rf-part="tabs" style={{
         display: 'flex',
         flexWrap: 'wrap',
         borderBottom: '2px solid #e2e8f0',

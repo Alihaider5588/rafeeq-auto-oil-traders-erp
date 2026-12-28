@@ -1,3 +1,4 @@
+import '../rafiq-workspace.css';
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import { 
@@ -7,6 +8,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { exportExpensesPDF } from '../utils/pdfExportUtils';
+import { buildExpensesDataset } from '../utils/allExports';
+import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
+import { ExportDropdown } from '../components/ExportDropdown';
 
 interface Expense {
   id: string;
@@ -190,9 +194,9 @@ export const ExpensesPage: React.FC = () => {
   };
 
   return (
-    <div style={{ minWidth: 0, maxWidth: '100%' }}>
+    <div data-rf-view="ExpensesPage" style={{ minWidth: 0, maxWidth: '100%' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+      <div data-rf-part="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
         <div style={{ minWidth: 0, flex: '1 1 240px' }}>
           <h1 style={{ margin: 0, fontSize: 'clamp(1.2rem, 3vw, 1.5rem)', fontWeight: 800, color: '#0f172a' }}>
             Daily Business Expenses & Cash Outflow
@@ -265,7 +269,7 @@ export const ExpensesPage: React.FC = () => {
 
       {/* Summary Cards */}
       {summary && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px', marginBottom: '20px' }}>
+        <div data-rf-part="metrics" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px', marginBottom: '20px' }}>
           <div className="card" style={{ padding: '18px', borderLeft: '4px solid #ef4444', minWidth: 0 }}>
             <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
               Total Expenses Recorded
@@ -343,24 +347,13 @@ export const ExpensesPage: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => exportExpensesPDF(filteredExpenses, selectedCategory ? (CATEGORY_LABELS[selectedCategory] || selectedCategory) : 'All Business Expenses')}
-            className="btn btn-secondary"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              backgroundColor: '#fee2e2',
-              color: '#991b1b',
-              border: '1px solid #fca5a5',
-              fontWeight: 700,
-              fontSize: '0.85rem',
-              padding: '8px 14px'
-            }}
-            title="Download full expenses register with totals in PDF"
-          >
-            <Download size={15} /> Download Expenses PDF ({filteredExpenses.length})
-          </button>
+          <ExportDropdown
+            label={`Download (${filteredExpenses.length})`}
+            disabled={filteredExpenses.length === 0}
+            onExportPDF={() => exportExpensesPDF(filteredExpenses, selectedCategory ? (CATEGORY_LABELS[selectedCategory] || selectedCategory) : 'All Business Expenses')}
+            onExportExcel={() => exportDatasetToExcel(buildExpensesDataset(filteredExpenses, selectedCategory ? (CATEGORY_LABELS[selectedCategory] || selectedCategory) : 'All Business Expenses'))}
+            onExportWord={() => exportDatasetToWord(buildExpensesDataset(filteredExpenses, selectedCategory ? (CATEGORY_LABELS[selectedCategory] || selectedCategory) : 'All Business Expenses'))}
+          />
         </div>
       </div>
 
