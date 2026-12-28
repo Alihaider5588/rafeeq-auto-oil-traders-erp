@@ -33,8 +33,10 @@ import {
   FileText,
   Check,
   Gift,
-  Package
+  Package,
+  MessageCircle
 } from 'lucide-react';
+import { sendInvoiceOnWhatsApp } from '../utils/whatsappInvoice';
 import { playPrintSound } from '../utils/soundEffects';
 import { printReceiptElement } from '../utils/printReceiptHelper';
 import { extractJsonTag, removeJsonTag } from '../utils/tagUtils';
@@ -4524,6 +4526,25 @@ export const SalesmanPortal: React.FC = () => {
                   }}
                 >
                   <Printer size={14} /> Print Receipt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendInvoiceOnWhatsApp(completedSale, settings)}
+                  className="btn btn-sm"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 12px',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    backgroundColor: '#16a34a',
+                    color: '#ffffff',
+                    border: 'none'
+                  }}
+                  title="Send Invoice on WhatsApp"
+                >
+                  <MessageCircle size={14} /> WhatsApp
                 </button>
                 <button
                   type="button"

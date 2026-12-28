@@ -6,9 +6,10 @@ import { useAuth } from '../context/AuthContext';
 import { 
   ShoppingCart, Eye, Printer, Filter, CheckCircle2, 
   XCircle, History, Search, RefreshCw, AlertTriangle,
-  Edit3, RotateCcw, Plus, Trash2, Save,
+  Edit3, RotateCcw, Plus, Trash2, Save, MessageCircle,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download
 } from 'lucide-react';
+import { sendInvoiceOnWhatsApp } from '../utils/whatsappInvoice';
 import { exportSalesPDF } from '../utils/pdfExportUtils';
 import { buildSalesDataset } from '../utils/allExports';
 import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
@@ -1328,6 +1329,24 @@ export const SalesListPage: React.FC = () => {
                         <Eye size={14} /> View
                       </button>
 
+                      <button
+                        onClick={() => sendInvoiceOnWhatsApp(s, settings)}
+                        className="btn btn-sm"
+                        style={{
+                          padding: '4px 8px',
+                          backgroundColor: '#dcfce7',
+                          color: '#15803d',
+                          border: '1px solid #86efac',
+                          fontWeight: 600,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
+                        title="Send Invoice on WhatsApp"
+                      >
+                        <MessageCircle size={13} /> WhatsApp
+                      </button>
+
                       {/* Edit / Correct Invoice (Admin or with edit permission) */}
                       {canEditInvoice && s.status !== 'CANCELLED' && (
                         <button
@@ -1632,6 +1651,21 @@ export const SalesListPage: React.FC = () => {
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button onClick={handlePrint} className="btn btn-primary btn-sm">
                   <Printer size={16} /> Print Sales Receipt
+                </button>
+                <button
+                  onClick={() => sendInvoiceOnWhatsApp(selectedSale, settings)}
+                  className="btn btn-sm"
+                  style={{
+                    backgroundColor: '#16a34a',
+                    color: '#ffffff',
+                    border: 'none',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <MessageCircle size={16} /> WhatsApp
                 </button>
                 {selectedSale.status !== 'CANCELLED' && (
                   <button onClick={() => handleCancelSale(selectedSale.id)} className="btn btn-danger btn-sm">

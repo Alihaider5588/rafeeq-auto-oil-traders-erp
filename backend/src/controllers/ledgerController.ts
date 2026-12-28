@@ -1204,7 +1204,7 @@ export const getLedgerEntryDetail = async (req: AuthenticatedRequest, res: Respo
           }
         }
 
-        const isVan = (payment.notes || '').includes('[VAN]') || (payment.notes || '').toLowerCase().includes('van') || (payment.notes || '').includes('وین');
+        const isVan = (payment.notes || '').includes('[VAN]') || /\bvan\b/i.test(payment.notes || '') || (payment.notes || '').includes('وین');
         const receipt = {
           receiptNumber: payment.receiptNumber,
           invoiceNumber: payment.reference?.startsWith('INV:') ? payment.reference.split('|')[0].replace('INV:', '').trim() : payment.receiptNumber,
@@ -1261,7 +1261,7 @@ export const getLedgerEntryDetail = async (req: AuthenticatedRequest, res: Respo
       const amt = Number(ledgerEntry.credit) > 0 ? Number(ledgerEntry.credit) : Number(ledgerEntry.debit);
       const isCashIn = Number(ledgerEntry.credit) > 0;
       const party = isCust ? ledgerEntry.customer : ledgerEntry.supplier;
-      const isVan = (ledgerEntry.description || '').includes('[VAN]') || (ledgerEntry.description || '').includes('وین') || (ledgerEntry.description || '').toLowerCase().includes('van');
+      const isVan = (ledgerEntry.description || '').includes('[VAN]') || (ledgerEntry.description || '').includes('وین') || /\bvan\b/i.test(ledgerEntry.description || '');
 
       const receipt = {
         receiptNumber: ledgerEntry.referenceId || `REC-${ledgerEntry.id.slice(0, 8)}`,
@@ -1447,7 +1447,7 @@ export const getTodayLedgerSummary = async (req: AuthenticatedRequest, res: Resp
       const isCust = Boolean(p.customerId);
       const isCashOut = (p.notes || '').includes('[CASH_OUT]') || (p.notes || '').toLowerCase().includes('cash out') || (p.notes || '').toLowerCase().includes('adaiyigi');
       const isCashIn = (p.notes || '').includes('[CASH_IN]') || (p.notes || '').toLowerCase().includes('cash in') || (p.notes || '').toLowerCase().includes('wasooli');
-      const isVan = (p.notes || '').includes('[VAN]') || (p.notes || '').toLowerCase().includes('van') || (p.notes || '').includes('وین');
+      const isVan = (p.notes || '').includes('[VAN]') || /\bvan\b/i.test(p.notes || '') || (p.notes || '').includes('وین');
 
       const isDirectionIn = isCust ? !isCashOut : isCashIn;
 
@@ -1524,7 +1524,7 @@ export const getTodayLedgerSummary = async (req: AuthenticatedRequest, res: Resp
           const isCashOut = (p.notes || '').includes('[CASH_OUT]') || (p.notes || '').toLowerCase().includes('cash out') || (p.notes || '').toLowerCase().includes('adaiyigi');
           const isCashIn = (p.notes || '').includes('[CASH_IN]') || (p.notes || '').toLowerCase().includes('cash in') || (p.notes || '').toLowerCase().includes('wasooli');
           const dir = isCust ? (isCashOut ? 'OUT' : 'IN') : (isCashIn ? 'IN' : 'OUT');
-          const isVan = (p.notes || '').includes('[VAN]') || (p.notes || '').toLowerCase().includes('van') || (p.notes || '').includes('وین');
+          const isVan = (p.notes || '').includes('[VAN]') || /\bvan\b/i.test(p.notes || '') || (p.notes || '').includes('وین');
 
           // Extract invoice number from reference or notes
           let invNumber = '';

@@ -140,7 +140,7 @@ export const getSales = async (req: AuthenticatedRequest, res: Response): Promis
     if (saleType === 'COUNTER') {
       where.saleType = 'COUNTER';
     } else if (saleType === 'VAN') {
-      where.saleType = { not: 'COUNTER' };
+      where.saleType = 'VAN';
     } else if (saleType === 'COUNTER_CASH') {
       where.saleType = 'COUNTER';
       where.remainingBalance = { lte: 0 };
@@ -148,10 +148,10 @@ export const getSales = async (req: AuthenticatedRequest, res: Response): Promis
       where.saleType = 'COUNTER';
       where.remainingBalance = { gt: 0 };
     } else if (saleType === 'VAN_CASH') {
-      where.saleType = { not: 'COUNTER' };
+      where.saleType = 'VAN';
       where.remainingBalance = { lte: 0 };
     } else if (saleType === 'VAN_CREDIT') {
-      where.saleType = { not: 'COUNTER' };
+      where.saleType = 'VAN';
       where.remainingBalance = { gt: 0 };
     } else if (saleType) {
       where.saleType = saleType as string;
