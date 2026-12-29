@@ -253,17 +253,17 @@ export const LedgersPage: React.FC = () => {
         const res = await api.get('/partners/customers');
         const list = res.data.customers || [];
         setCustomers(list);
-        setSelectedEntityId(list.length > 0 ? list[0].id : '');
+        setSelectedEntityId((prev) => (prev && list.some((c: any) => c.id === prev) ? prev : (list.length > 0 ? list[0].id : '')));
       } else if (activeTab === 'SUPPLIERS') {
         const res = await api.get('/partners/suppliers');
         const list = res.data.suppliers || [];
         setSuppliers(list);
-        setSelectedEntityId(list.length > 0 ? list[0].id : '');
+        setSelectedEntityId((prev) => (prev && list.some((s: any) => s.id === prev) ? prev : (list.length > 0 ? list[0].id : '')));
       } else if (activeTab === 'DUAL_PARTNERS') {
         const res = await api.get('/partners/dual');
         const list = res.data.dualPartners || [];
         setDualPartners(list);
-        setSelectedEntityId(list.length > 0 ? list[0].id : '');
+        setSelectedEntityId((prev) => (prev && list.some((d: any) => d.id === prev) ? prev : (list.length > 0 ? list[0].id : '')));
       } else if (activeTab === 'ALL_PARTIES' || activeTab === 'CASH_FLOW_HISTORY') {
         const [cRes, sRes] = await Promise.all([
           api.get('/partners/customers'),
