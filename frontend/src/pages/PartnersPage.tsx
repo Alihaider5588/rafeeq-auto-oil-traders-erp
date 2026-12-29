@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../services/api';
 import { Customer, Supplier, User } from '../types';
-import { Users, Building2, Plus, Phone, MapPin, Trash2, Search, Edit2, ShieldAlert, Download, RefreshCw } from 'lucide-react';
+import { Users, Building2, Plus, Phone, MapPin, Trash2, Search, Edit2, ShieldAlert, Download, RefreshCw, MessageCircle } from 'lucide-react';
+import { PartyGroupMessagingModal } from '../components/PartyGroupMessagingModal';
 import { useAuth } from '../context/AuthContext';
 import { exportCustomersPDF, exportSuppliersPDF, exportConsolidatedAllPartyBalancesPDF } from '../utils/pdfExportUtils';
 import { buildCustomersDataset, buildSuppliersDataset, buildConsolidatedBalancesDataset } from '../utils/allExports';
@@ -25,6 +26,7 @@ export const CustomersAndSuppliersPage: React.FC<{ type: 'CUSTOMERS' | 'SUPPLIER
   const [salesmen, setSalesmen] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showGroupMsgModal, setShowGroupMsgModal] = useState(false);
   const [partnerMode, setPartnerMode] = useState<'STANDARD' | 'DUAL'>('STANDARD');
   const [searchTerm, setSearchTerm] = useState('');
   const [balanceFilter, setBalanceFilter] = useState<'ALL' | 'BALANCE_ONLY' | 'ZERO_ONLY'>('ALL');
@@ -442,12 +444,37 @@ export const CustomersAndSuppliersPage: React.FC<{ type: 'CUSTOMERS' | 'SUPPLIER
               : 'Authorized oil distributors, lubricant importers and direct suppliers'}
           </p>
         </div>
-        {canEdit && (
-          <button onClick={() => setShowModal(true)} className="btn btn-primary">
-            <Plus size={18} /> Add New {type === 'CUSTOMERS' ? 'Customer' : 'Supplier'}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={() => setShowGroupMsgModal(true)}
+            className="btn"
+            style={{
+              backgroundColor: '#16a34a',
+              color: '#ffffff',
+              border: 'none',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+            title="Create route-wise contact groups (.vcf), copy numbers, send SMS or WhatsApp"
+          >
+            <MessageCircle size={16} /> Route Groups / SMS / WhatsApp
           </button>
-        )}
+          {canEdit && (
+            <button onClick={() => setShowModal(true)} className="btn btn-primary">
+              <Plus size={18} /> Add New {type === 'CUSTOMERS' ? 'Customer' : 'Supplier'}
+            </button>
+          )}
+        </div>
       </div>
+
+      <PartyGroupMessagingModal
+        isOpen={showGroupMsgModal}
+        onClose={() => setShowGroupMsgModal(false)}
+        initialType={type}
+      />
 
       {/* Filter and PDF Action Bar */}
       <div data-rf-part="toolbar" style={{
