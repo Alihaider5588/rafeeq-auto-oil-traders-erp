@@ -455,15 +455,15 @@ export const OperatorDashboard: React.FC = () => {
                           {hasPackaging ? (
                             <>
                               <div style={{ fontWeight: 800, color: isZero ? '#dc2626' : '#d97706', fontSize: '0.96rem' }}>
-                                {stockCartons} {primarySymbol}{remStock > 0 ? ` + ${remStock} ${secSymbol}` : ''}
+                                {stockCartons} {primarySymbol}{remStock > 0 ? ` + ${Number(remStock.toFixed(2))} ${secSymbol}` : ''}
                               </div>
                               <div style={{ fontSize: '0.74rem', color: isZero ? '#dc2626' : '#64748b', fontWeight: 600, marginTop: '2px' }}>
-                                Total: {stock} {secSymbol}
+                                Total: {Number(Number(stock).toFixed(2))} {secSymbol}
                               </div>
                             </>
                           ) : (
                             <div style={{ fontWeight: 800, color: isZero ? '#dc2626' : '#d97706', fontSize: '0.95rem' }}>
-                              {stock} {p.unit?.symbol || 'Pcs'}
+                              {Number(Number(stock).toFixed(2))} {p.unit?.symbol || 'Pcs'}
                             </div>
                           )}
                         </td>
@@ -471,10 +471,10 @@ export const OperatorDashboard: React.FC = () => {
                           {hasPackaging ? (
                             <>
                               <div style={{ fontWeight: 700, color: '#334155', fontSize: '0.92rem' }}>
-                                {minCartons} {primarySymbol}{remMin > 0 ? ` + ${remMin} ${secSymbol}` : ''}
+                                {minCartons} {primarySymbol}{remMin > 0 ? ` + ${Number(remMin.toFixed(2))} ${secSymbol}` : ''}
                               </div>
                               <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '2px' }}>
-                                Total: {min} {secSymbol}
+                                Total: {Number(Number(min).toFixed(2))} {secSymbol}
                               </div>
                             </>
                           ) : (

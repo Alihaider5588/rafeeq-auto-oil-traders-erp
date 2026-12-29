@@ -126,7 +126,7 @@ export const TodayReportPanel: React.FC = () => {
           </label>
           <input type="date" className="form-control" value={endDate} onChange={(e) => setEndDate(e.target.value)} style={{ height: '36px', fontSize: '0.82rem' }} />
         </div>
-        <div style={{ flex: '0 1 145px', minWidth: 0 }}>
+        <div style={{ flex: '0 1 175px', minWidth: '150px' }}>
           <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>
             Channel (چینل)
           </label>
@@ -136,7 +136,7 @@ export const TodayReportPanel: React.FC = () => {
             <option value="VAN">Delivery Van</option>
           </select>
         </div>
-        <div style={{ flex: '0 1 145px', minWidth: 0 }}>
+        <div style={{ flex: '0 1 175px', minWidth: '150px' }}>
           <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>
             Cash / Credit
           </label>

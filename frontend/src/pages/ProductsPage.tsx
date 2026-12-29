@@ -1052,7 +1052,7 @@ export const ProductsPage: React.FC = () => {
 
         <div className="stat-card emerald">
           <div className="stat-label">Total Current Stock</div>
-          <div className="stat-value">{totalCatalogUnits.toLocaleString()} Units</div>
+          <div className="stat-value">{totalCatalogUnits.toLocaleString(undefined, { maximumFractionDigits: 2 })} Units</div>
           <div className="stat-sub">Total physical bottles/cans/pieces in shop</div>
         </div>
 

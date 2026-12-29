@@ -231,7 +231,7 @@ export const AdminDashboard: React.FC = () => {
         <div style={{ padding: '0 22px' }}>
           <div style={{ fontSize: '12px', color: '#63748a', fontWeight: 500 }}>Net profit</div>
           <div style={{ fontSize: 'clamp(22px, 2vw, 30px)', fontWeight: 700, color: Number(today?.netProfit || 0) >= 0 ? '#08795f' : '#bf3735', letterSpacing: '-0.8px', margin: '8px 0 4px', fontVariantNumeric: 'tabular-nums' }}>
-            {Number(today?.netProfit || 0).toLocaleString()}
+            {Number(today?.netProfit || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
           </div>
           <div style={{ fontSize: '12px', color: '#63748a' }}>{profitMarginPct}% margin</div>
         </div>
@@ -467,7 +467,7 @@ export const AdminDashboard: React.FC = () => {
             Today's Net Profit (خالص منافع - اخراجات منہا کر کے)
           </div>
           <div className="stat-value" style={{ color: Number(today?.netProfit || 0) >= 0 ? '#059669' : '#dc2626', fontSize: '1.45rem', fontWeight: 900 }}>
-            Rs. {Number(today?.netProfit || 0).toLocaleString()}
+            Rs. {Number(today?.netProfit || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
           </div>
           <div className="stat-sub" style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 700, backgroundColor: '#dcfce7', padding: '3px 6px', borderRadius: '4px', marginTop: '4px' }}>
             منافع (Rs. {Number(today?.grossProfit || 0).toLocaleString()}) - اخراجات (Rs. {Number(today?.totalExpenses || 0).toLocaleString()})
