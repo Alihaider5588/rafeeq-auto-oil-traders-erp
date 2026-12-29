@@ -4496,20 +4496,22 @@ export const SalesmanPortal: React.FC = () => {
           }}>
             {/* Modal Header */}
             <div style={{
-              padding: '14px 18px',
+              padding: '12px 16px',
               backgroundColor: '#1e293b',
               color: '#ffffff',
               display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
-              justifyContent: 'space-between'
+              justifyContent: 'space-between',
+              gap: '10px'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Printer size={18} color="#d97706" />
-                <span style={{ fontWeight: 800, fontSize: '0.95rem' }}>
-                  Invoice Generated (Record Saved in POS)
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: '1 1 200px' }}>
+                <Printer size={18} color="#d97706" style={{ flexShrink: 0 }} />
+                <span style={{ fontWeight: 800, fontSize: '0.9rem', lineHeight: 1.2 }}>
+                  Invoice Generated (Saved in POS)
                 </span>
               </div>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
                 <button
                   type="button"
                   onClick={() => {
@@ -4519,13 +4521,14 @@ export const SalesmanPortal: React.FC = () => {
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '5px',
-                    padding: '6px 12px',
-                    fontSize: '0.8rem',
-                    fontWeight: 700
+                    gap: '4px',
+                    padding: '6px 10px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap'
                   }}
                 >
-                  <Printer size={14} /> Print Receipt
+                  <Printer size={14} /> Print
                 </button>
                 <button
                   type="button"
@@ -4534,13 +4537,14 @@ export const SalesmanPortal: React.FC = () => {
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '5px',
-                    padding: '6px 12px',
-                    fontSize: '0.8rem',
+                    gap: '4px',
+                    padding: '6px 10px',
+                    fontSize: '0.78rem',
                     fontWeight: 700,
                     backgroundColor: '#16a34a',
                     color: '#ffffff',
-                    border: 'none'
+                    border: 'none',
+                    whiteSpace: 'nowrap'
                   }}
                   title="Send Invoice on WhatsApp"
                 >
@@ -4550,17 +4554,21 @@ export const SalesmanPortal: React.FC = () => {
                   type="button"
                   onClick={() => setShowInvoiceModal(false)}
                   style={{
-                    backgroundColor: 'transparent',
-                    border: 'none',
+                    backgroundColor: 'rgba(255,255,255,0.14)',
+                    border: '1px solid rgba(255,255,255,0.28)',
+                    borderRadius: '8px',
                     color: '#ffffff',
                     cursor: 'pointer',
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
-                    padding: '4px'
+                    justifyContent: 'center',
+                    padding: '5px',
+                    flexShrink: 0
                   }}
                   title="Close Modal"
+                  aria-label="Close Modal"
                 >
-                  <X size={20} />
+                  <X size={18} />
                 </button>
               </div>
             </div>
