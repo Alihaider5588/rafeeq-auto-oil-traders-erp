@@ -8,6 +8,7 @@ import {
   recordContraOffset,
   getLedgerEntryDetail,
   getTodayLedgerSummary,
+  universalLedgerSearch,
 } from '../controllers/ledgerController';
 import { authenticate, authorize } from '../middlewares/auth';
 import { Role } from '../types/enums';
@@ -18,6 +19,9 @@ router.use(authenticate);
 
 // Today Ledger Cash Summary (Cash In / Wasooli & Cash Out / Adaiyigi)
 router.get('/today-summary', getTodayLedgerSummary);
+
+// Universal Ledger Search (search by product name/SKU/brand/category across all or specific ledger)
+router.get('/search', universalLedgerSearch);
 
 // Dual Partner (Mutual / Contra) Ledger
 router.get('/dual/:id', getDualPartnerLedger);

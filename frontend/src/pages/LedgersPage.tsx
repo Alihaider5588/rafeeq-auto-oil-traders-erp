@@ -1,5 +1,5 @@
 import '../rafiq-workspace.css';
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import api from '../services/api';
 import { Customer, Supplier, LedgerEntry, DualPartner } from '../types';
 import {
@@ -38,6 +38,7 @@ import { buildConsolidatedBalancesDataset, buildSingleLedgerDataset } from '../u
 import { exportDailyCashFlowPDF, buildDailyCashFlowDataset } from '../utils/dailyReportsPdf';
 import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
 import { ExportDropdown } from '../components/ExportDropdown';
+import { LedgerUniversalSearch, LedgerSearchResultRow } from '../components/LedgerUniversalSearch';
 import { playPrintSound } from '../utils/soundEffects';
 import { printReceiptElement } from '../utils/printReceiptHelper';
 import { usePrintFieldVisibility } from '../utils/printFieldConfig';
@@ -197,14 +198,21 @@ export const LedgersPage: React.FC = () => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [filterType, setFilterType] = useState<string>('ALL');
+  const pendingEntityIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setAccountSearch('');
     setLedgerSearch('');
-    setSelectedEntityId('');
-    setLedgerEntries([]);
-    setEntitySummary(null);
-    setDualLedgerData(null);
+    if (pendingEntityIdRef.current) {
+      const nextId = pendingEntityIdRef.current;
+      pendingEntityIdRef.current = null;
+      setSelectedEntityId(nextId);
+    } else {
+      setSelectedEntityId('');
+      setLedgerEntries([]);
+      setEntitySummary(null);
+      setDualLedgerData(null);
+    }
     loadEntities();
   }, [activeTab]);
 
@@ -735,17 +743,15 @@ export const LedgersPage: React.FC = () => {
     const creditStr = entry.credit ? String(entry.credit) : '';
     const runBalStr = entry.runningBalance ? String(entry.runningBalance) : '';
     const sourceStr = (entry.source || '').toLowerCase();
+    const productItems: any[] = Array.isArray(entry.itemsSummary) ? entry.itemsSummary : [];
+    const productsStr = productItems
+      .map((it) => `${it.name || ''} ${it.sku || ''} ${it.brand || ''} ${it.category || ''}`)
+      .join(' ')
+      .toLowerCase();
+    const tokens = term.split(/\s+/).filter(Boolean);
+    const haystack = `${ref} ${desc} ${tStr} ${dateStr} ${debitStr} ${creditStr} ${runBalStr} ${sourceStr} ${productsStr}`;
 
-    return (
-      ref.includes(term) ||
-      desc.includes(term) ||
-      tStr.includes(term) ||
-      dateStr.includes(term) ||
-      debitStr.includes(term) ||
-      creditStr.includes(term) ||
-      runBalStr.includes(term) ||
-      sourceStr.includes(term)
-    );
+    return tokens.every((t) => haystack.includes(t));
   });
 
   // Combine all accounts (Customers + Suppliers) for ALL_PARTIES tab
@@ -932,6 +938,43 @@ export const LedgersPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Universal Ledger Search across All Ledgers or Current Ledger (with PDF/Excel/Word export) */}
+      <LedgerUniversalSearch
+        selectedEntityId={selectedEntityId}
+        selectedEntityName={
+          activeTab === 'CUSTOMERS'
+            ? selectedCustomer?.shopName
+            : activeTab === 'SUPPLIERS'
+            ? selectedSupplier?.companyName
+            : selectedDualPartner?.name
+        }
+        selectedPartyType={
+          activeTab === 'CUSTOMERS' ? 'CUSTOMER' : activeTab === 'SUPPLIERS' ? 'SUPPLIER' : null
+        }
+        onOpenLedger={(partyType, partyId) => {
+          const targetTab = partyType === 'CUSTOMER' ? 'CUSTOMERS' : 'SUPPLIERS';
+          if (activeTab === targetTab) {
+            setSelectedEntityId(partyId);
+          } else {
+            pendingEntityIdRef.current = partyId;
+            setActiveTab(targetTab);
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onViewDetail={(row: LedgerSearchResultRow) => {
+          handleViewEntryDetail({
+            id: row.entryId,
+            referenceId: row.referenceId || row.invoiceNumber,
+            type: row.transactionType,
+            transactionType: row.transactionType,
+            description: row.description,
+            date: row.date,
+            debit: row.debit,
+            credit: row.credit,
+          });
+        }}
+      />
 
       {/* Operation Feedback Alerts */}
       {operationError && (
@@ -2148,7 +2191,7 @@ export const LedgersPage: React.FC = () => {
               <input
                 type="text"
                 className="form-control"
-                placeholder="Search by Ref #, reason, amount..."
+                placeholder="Search by product, SKU, Ref #, reason, amount..."
                 value={ledgerSearch}
                 onChange={(e) => setLedgerSearch(e.target.value)}
                 style={{ paddingLeft: '34px', paddingRight: ledgerSearch ? '30px' : '10px', height: '36px', fontSize: '0.84rem' }}
@@ -2320,6 +2363,33 @@ export const LedgersPage: React.FC = () => {
                   </td>
                   <td>
                     <div>{entry.description}</div>
+                    {ledgerSearch.trim() && Array.isArray(entry.itemsSummary) && entry.itemsSummary.length > 0 && (() => {
+                      const q = ledgerSearch.trim().toLowerCase();
+                      const matched = entry.itemsSummary.filter((it: any) =>
+                        `${it.name || ''} ${it.sku || ''} ${it.brand || ''} ${it.category || ''}`.toLowerCase().includes(q)
+                      );
+                      if (matched.length === 0) return null;
+                      return (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
+                          {matched.slice(0, 3).map((it: any, idx: number) => (
+                            <span
+                              key={`${entry.id}-m-${idx}`}
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                color: '#c2410c',
+                                backgroundColor: '#fff7ed',
+                                border: '1px solid #fed7aa',
+                                borderRadius: '4px',
+                                padding: '1px 6px',
+                              }}
+                            >
+                              {it.name} ({Number(it.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })} {it.unit})
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     {entry.editCount > 0 && (
                       <button
                         type="button"

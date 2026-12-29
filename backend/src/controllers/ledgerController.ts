@@ -231,11 +231,12 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
     }
 
     const enrichedEntries = await attachEditMetadata(normalizedEntries, 'SALE', 'SALE_EDITED_BY_ADMIN', 'SALE_INVOICE');
+    const entriesWithProducts = await attachLedgerItemsSummary(enrichedEntries, 'CUSTOMER');
 
     // Calculate totals
     let totalDebit = 0;
     let totalCredit = 0;
-    enrichedEntries.forEach((e) => {
+    entriesWithProducts.forEach((e) => {
       totalDebit += Number(e.debit);
       totalCredit += Number(e.credit);
     });
@@ -249,7 +250,7 @@ export const getCustomerLedger = async (req: AuthenticatedRequest, res: Response
         totalCredit,
         currentReceivable: isWalkIn ? 0 : Number(customer.currentReceivable),
       },
-      entries: enrichedEntries,
+      entries: entriesWithProducts,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch customer ledger' });
@@ -298,10 +299,11 @@ export const getSupplierLedger = async (req: AuthenticatedRequest, res: Response
     }
 
     const enrichedEntries = await attachEditMetadata(normalizedEntries, 'PURCHASE', 'PURCHASE_EDITED', 'PURCHASE_INVOICE');
+    const entriesWithProducts = await attachLedgerItemsSummary(enrichedEntries, 'SUPPLIER');
 
     let totalDebit = 0;
     let totalCredit = 0;
-    enrichedEntries.forEach((e) => {
+    entriesWithProducts.forEach((e) => {
       totalDebit += Number(e.debit);
       totalCredit += Number(e.credit);
     });
@@ -315,7 +317,7 @@ export const getSupplierLedger = async (req: AuthenticatedRequest, res: Response
         totalCredit,
         currentPayable: Number(supplier.currentPayable),
       },
-      entries: enrichedEntries,
+      entries: entriesWithProducts,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch supplier ledger' });
@@ -1568,5 +1570,866 @@ export const getTodayLedgerSummary = async (req: AuthenticatedRequest, res: Resp
   } catch (error: any) {
     console.error('getTodayLedgerSummary error:', error);
     res.status(500).json({ success: false, message: 'Failed to retrieve today ledger summary' });
+  }
+};
+
+// =========================================================================
+// CROSS-DB CASE-INSENSITIVE HELPERS + PRODUCT ENRICHMENT
+// =========================================================================
+
+function getCaseVariants(term: string): string[] {
+  const trimmed = term.trim();
+  if (!trimmed) return [];
+  const title = trimmed.replace(/\b\w/g, (c) => c.toUpperCase());
+  return Array.from(new Set([trimmed, trimmed.toLowerCase(), trimmed.toUpperCase(), title]));
+}
+
+function tokensMatchText(tokens: string[], haystack: string): boolean {
+  if (tokens.length === 0) return true;
+  const lower = haystack.toLowerCase();
+  return tokens.every((t) => lower.includes(t));
+}
+
+function extractInvoiceNumberFromText(desc?: string | null): string | null {
+  if (!desc) return null;
+  const match = desc.match(/#([A-Za-z0-9-]+(?:-[A-Za-z0-9]+)+)/);
+  return match ? match[1] : null;
+}
+
+interface LedgerItemSummary {
+  productId: string;
+  name: string;
+  sku: string;
+  brand: string;
+  category: string;
+  unit: string;
+  quantity: number;
+  rate: number;
+  total: number;
+}
+
+/**
+ * Batched enrichment: attaches lightweight itemsSummary (product name, SKU, brand, category, qty, rate)
+ * to CustomerLedger or SupplierLedger entries without N+1 queries.
+ */
+async function attachLedgerItemsSummary<T extends { id: string; referenceId?: string | null; transactionType?: string; description?: string | null }>(
+  entries: T[],
+  partyType: 'CUSTOMER' | 'SUPPLIER'
+): Promise<(T & { itemsSummary?: LedgerItemSummary[]; invoiceNumber?: string | null; channel?: string | null })[]> {
+  if (!entries || entries.length === 0) return entries;
+
+  const refIds = new Set<string>();
+  const refNums = new Set<string>();
+  for (const e of entries) {
+    if (e.referenceId && e.referenceId.trim()) {
+      refIds.add(e.referenceId.trim());
+      refNums.add(e.referenceId.trim());
+    }
+    const extracted = extractInvoiceNumberFromText(e.description);
+    if (extracted) refNums.add(extracted);
+  }
+
+  const idsArr = Array.from(refIds);
+  const numsArr = Array.from(refNums);
+
+  if (partyType === 'CUSTOMER') {
+    const [sales, returns] = await Promise.all([
+      idsArr.length > 0 || numsArr.length > 0
+        ? prisma.sale.findMany({
+            where: {
+              OR: [
+                ...(idsArr.length > 0 ? [{ id: { in: idsArr } }] : []),
+                ...(numsArr.length > 0 ? [{ invoiceNumber: { in: numsArr } }] : []),
+              ],
+            },
+            select: {
+              id: true,
+              invoiceNumber: true,
+              saleType: true,
+              items: {
+                select: {
+                  productId: true,
+                  quantity: true,
+                  unitType: true,
+                  unitPrice: true,
+                  totalPrice: true,
+                  product: {
+                    select: {
+                      name: true,
+                      sku: true,
+                      brand: true,
+                      category: { select: { name: true } },
+                      unit: { select: { symbol: true } },
+                      primaryUnit: { select: { symbol: true } },
+                    },
+                  },
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
+      idsArr.length > 0 || numsArr.length > 0
+        ? prisma.salesReturn.findMany({
+            where: {
+              OR: [
+                ...(idsArr.length > 0 ? [{ id: { in: idsArr } }] : []),
+                ...(numsArr.length > 0 ? [{ returnNumber: { in: numsArr } }] : []),
+              ],
+            },
+            select: {
+              id: true,
+              returnNumber: true,
+              items: {
+                select: {
+                  productId: true,
+                  quantity: true,
+                  unitPrice: true,
+                  totalRefund: true,
+                  product: {
+                    select: {
+                      name: true,
+                      sku: true,
+                      brand: true,
+                      category: { select: { name: true } },
+                      unit: { select: { symbol: true } },
+                    },
+                  },
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const saleMap = new Map<string, any>();
+    for (const s of sales) {
+      saleMap.set(s.id, s);
+      saleMap.set(s.invoiceNumber, s);
+    }
+    const returnMap = new Map<string, any>();
+    for (const r of returns) {
+      returnMap.set(r.id, r);
+      returnMap.set(r.returnNumber, r);
+    }
+
+    return entries.map((e) => {
+      const ref = e.referenceId?.trim() || '';
+      const extracted = extractInvoiceNumberFromText(e.description) || '';
+      const sale = saleMap.get(ref) || saleMap.get(extracted);
+      if (sale) {
+        return {
+          ...e,
+          invoiceNumber: sale.invoiceNumber,
+          channel: sale.saleType === 'COUNTER' ? 'COUNTER' : 'VAN',
+          itemsSummary: sale.items.map((it: any) => ({
+            productId: it.productId,
+            name: it.product?.name || '',
+            sku: it.product?.sku || '',
+            brand: it.product?.brand || '',
+            category: it.product?.category?.name || '',
+            unit: it.unitType === 'PRIMARY' ? (it.product?.primaryUnit?.symbol || 'Ctn') : (it.product?.unit?.symbol || 'Pcs'),
+            quantity: Number(it.quantity),
+            rate: Number(it.unitPrice),
+            total: Number(it.totalPrice),
+          })),
+        };
+      }
+      const ret = returnMap.get(ref) || returnMap.get(extracted);
+      if (ret) {
+        return {
+          ...e,
+          invoiceNumber: ret.returnNumber,
+          itemsSummary: ret.items.map((it: any) => ({
+            productId: it.productId,
+            name: it.product?.name || '',
+            sku: it.product?.sku || '',
+            brand: it.product?.brand || '',
+            category: it.product?.category?.name || '',
+            unit: it.product?.unit?.symbol || 'Pcs',
+            quantity: Number(it.quantity),
+            rate: Number(it.unitPrice),
+            total: Number(it.totalRefund),
+          })),
+        };
+      }
+      return e;
+    });
+  } else {
+    const [purchases, returns] = await Promise.all([
+      idsArr.length > 0 || numsArr.length > 0
+        ? prisma.purchase.findMany({
+            where: {
+              OR: [
+                ...(idsArr.length > 0 ? [{ id: { in: idsArr } }] : []),
+                ...(numsArr.length > 0 ? [{ invoiceNumber: { in: numsArr } }] : []),
+              ],
+            },
+            select: {
+              id: true,
+              invoiceNumber: true,
+              items: {
+                select: {
+                  productId: true,
+                  quantity: true,
+                  unitType: true,
+                  unitCost: true,
+                  totalCost: true,
+                  product: {
+                    select: {
+                      name: true,
+                      sku: true,
+                      brand: true,
+                      category: { select: { name: true } },
+                      unit: { select: { symbol: true } },
+                      primaryUnit: { select: { symbol: true } },
+                    },
+                  },
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
+      idsArr.length > 0 || numsArr.length > 0
+        ? prisma.purchaseReturn.findMany({
+            where: {
+              OR: [
+                ...(idsArr.length > 0 ? [{ id: { in: idsArr } }] : []),
+                ...(numsArr.length > 0 ? [{ returnNumber: { in: numsArr } }] : []),
+              ],
+            },
+            select: {
+              id: true,
+              returnNumber: true,
+              items: {
+                select: {
+                  productId: true,
+                  quantity: true,
+                  unitCost: true,
+                  totalCost: true,
+                  product: {
+                    select: {
+                      name: true,
+                      sku: true,
+                      brand: true,
+                      category: { select: { name: true } },
+                      unit: { select: { symbol: true } },
+                    },
+                  },
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const purchaseMap = new Map<string, any>();
+    for (const p of purchases) {
+      purchaseMap.set(p.id, p);
+      purchaseMap.set(p.invoiceNumber, p);
+    }
+    const returnMap = new Map<string, any>();
+    for (const r of returns) {
+      returnMap.set(r.id, r);
+      returnMap.set(r.returnNumber, r);
+    }
+
+    return entries.map((e) => {
+      const ref = e.referenceId?.trim() || '';
+      const extracted = extractInvoiceNumberFromText(e.description) || '';
+      const pur = purchaseMap.get(ref) || purchaseMap.get(extracted);
+      if (pur) {
+        return {
+          ...e,
+          invoiceNumber: pur.invoiceNumber,
+          channel: 'COUNTER',
+          itemsSummary: pur.items.map((it: any) => ({
+            productId: it.productId,
+            name: it.product?.name || '',
+            sku: it.product?.sku || '',
+            brand: it.product?.brand || '',
+            category: it.product?.category?.name || '',
+            unit: it.unitType === 'PRIMARY' ? (it.product?.primaryUnit?.symbol || 'Ctn') : (it.product?.unit?.symbol || 'Pcs'),
+            quantity: Number(it.quantity),
+            rate: Number(it.unitCost),
+            total: Number(it.totalCost),
+          })),
+        };
+      }
+      const ret = returnMap.get(ref) || returnMap.get(extracted);
+      if (ret) {
+        return {
+          ...e,
+          invoiceNumber: ret.returnNumber,
+          itemsSummary: ret.items.map((it: any) => ({
+            productId: it.productId,
+            name: it.product?.name || '',
+            sku: it.product?.sku || '',
+            brand: it.product?.brand || '',
+            category: it.product?.category?.name || '',
+            unit: it.product?.unit?.symbol || 'Pcs',
+            quantity: Number(it.quantity),
+            rate: Number(it.unitCost),
+            total: Number(it.totalCost),
+          })),
+        };
+      }
+      return e;
+    });
+  }
+}
+
+// =========================================================================
+// UNIVERSAL LEDGER SEARCH (All Ledgers or Specific Ledger by Product/Party/Ref)
+// GET /api/ledgers/search?q=...&scope=ALL|CUSTOMERS|SUPPLIERS&entityId=...&startDate=...&endDate=...&channel=ALL|COUNTER|VAN&limit=200
+// =========================================================================
+export const universalLedgerSearch = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const rawQ = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const scope = String(req.query.scope || 'ALL').toUpperCase();
+    const entityId = typeof req.query.entityId === 'string' ? req.query.entityId.trim() : '';
+    const channel = String(req.query.channel || 'ALL').toUpperCase();
+    const startStr = typeof req.query.startDate === 'string' && req.query.startDate ? req.query.startDate : '';
+    const endStr = typeof req.query.endDate === 'string' && req.query.endDate ? req.query.endDate : '';
+    const limit = Math.min(500, Math.max(10, parseInt(String(req.query.limit || '250'), 10) || 250));
+
+    if (!rawQ && !startStr && !endStr && !entityId && channel === 'ALL') {
+      res.json({
+        success: true,
+        results: [],
+        summary: { totalMatches: 0, uniqueParties: 0, totalDebit: 0, totalCredit: 0, totalMatchedQty: 0 },
+      });
+      return;
+    }
+
+    const tokens = rawQ.toLowerCase().split(/\s+/).filter(Boolean);
+    const primaryToken = tokens[0] || rawQ;
+    const variants = getCaseVariants(primaryToken);
+
+    const dateFilter = (startStr || endStr)
+      ? {
+          ...(startStr ? { gte: parseStartDatePKT(startStr) } : {}),
+          ...(endStr ? { lte: parseEndDatePKT(endStr) } : {}),
+        }
+      : undefined;
+
+    const wantCustomers = scope === 'ALL' || scope === 'CUSTOMERS';
+    const wantSuppliers = scope === 'ALL' || scope === 'SUPPLIERS';
+
+    const buildProductItemOr = (includeUnitType?: boolean) =>
+      variants.flatMap((v) => [
+        { items: { some: { product: { name: { contains: v } } } } },
+        { items: { some: { product: { sku: { contains: v } } } } },
+        { items: { some: { product: { brand: { contains: v } } } } },
+        { items: { some: { product: { category: { name: { contains: v } } } } } },
+        ...(includeUnitType ? [] : []),
+      ]);
+
+    const [sales, salesReturns, purchases, purchaseReturns, payments] = await Promise.all([
+      wantCustomers
+        ? prisma.sale.findMany({
+            where: {
+              ...(entityId ? { customerId: entityId } : {}),
+              ...(dateFilter ? { saleDate: dateFilter } : {}),
+              ...(channel === 'COUNTER' ? { saleType: 'COUNTER' } : channel === 'VAN' ? { saleType: 'VAN' } : {}),
+              ...(variants.length > 0
+                ? {
+                    OR: [
+                      ...variants.flatMap((v) => [
+                        { invoiceNumber: { contains: v } },
+                        { notes: { contains: v } },
+                        { customer: { shopName: { contains: v } } },
+                        { customer: { ownerName: { contains: v } } },
+                        { customer: { phone: { contains: v } } },
+                      ]),
+                      ...buildProductItemOr(),
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              customer: { select: { id: true, shopName: true, ownerName: true, phone: true, currentReceivable: true } },
+              items: {
+                include: {
+                  product: {
+                    select: {
+                      id: true,
+                      name: true,
+                      sku: true,
+                      brand: true,
+                      category: { select: { name: true } },
+                      unit: { select: { symbol: true } },
+                      primaryUnit: { select: { symbol: true } },
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { saleDate: 'desc' },
+            take: limit,
+          })
+        : Promise.resolve([]),
+
+      wantCustomers && channel === 'ALL'
+        ? prisma.salesReturn.findMany({
+            where: {
+              ...(entityId ? { customerId: entityId } : {}),
+              ...(dateFilter ? { returnDate: dateFilter } : {}),
+              ...(variants.length > 0
+                ? {
+                    OR: [
+                      ...variants.flatMap((v) => [
+                        { returnNumber: { contains: v } },
+                        { reason: { contains: v } },
+                        { customer: { shopName: { contains: v } } },
+                        { customer: { ownerName: { contains: v } } },
+                        { customer: { phone: { contains: v } } },
+                      ]),
+                      ...buildProductItemOr(),
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              customer: { select: { id: true, shopName: true, ownerName: true, phone: true, currentReceivable: true } },
+              sale: { select: { invoiceNumber: true, saleType: true } },
+              items: {
+                include: {
+                  product: {
+                    select: {
+                      id: true,
+                      name: true,
+                      sku: true,
+                      brand: true,
+                      category: { select: { name: true } },
+                      unit: { select: { symbol: true } },
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { returnDate: 'desc' },
+            take: Math.min(limit, 150),
+          })
+        : Promise.resolve([]),
+
+      wantSuppliers && (channel === 'ALL' || channel === 'COUNTER')
+        ? prisma.purchase.findMany({
+            where: {
+              ...(entityId ? { supplierId: entityId } : {}),
+              ...(dateFilter ? { purchaseDate: dateFilter } : {}),
+              ...(variants.length > 0
+                ? {
+                    OR: [
+                      ...variants.flatMap((v) => [
+                        { invoiceNumber: { contains: v } },
+                        { notes: { contains: v } },
+                        { supplier: { companyName: { contains: v } } },
+                        { supplier: { contactPerson: { contains: v } } },
+                        { supplier: { phone: { contains: v } } },
+                      ]),
+                      ...buildProductItemOr(),
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              supplier: { select: { id: true, companyName: true, contactPerson: true, phone: true, currentPayable: true } },
+              items: {
+                include: {
+                  product: {
+                    select: {
+                      id: true,
+                      name: true,
+                      sku: true,
+                      brand: true,
+                      category: { select: { name: true } },
+                      unit: { select: { symbol: true } },
+                      primaryUnit: { select: { symbol: true } },
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { purchaseDate: 'desc' },
+            take: limit,
+          })
+        : Promise.resolve([]),
+
+      wantSuppliers && channel === 'ALL'
+        ? prisma.purchaseReturn.findMany({
+            where: {
+              ...(entityId ? { supplierId: entityId } : {}),
+              ...(dateFilter ? { returnDate: dateFilter } : {}),
+              ...(variants.length > 0
+                ? {
+                    OR: [
+                      ...variants.flatMap((v) => [
+                        { returnNumber: { contains: v } },
+                        { reason: { contains: v } },
+                        { supplier: { companyName: { contains: v } } },
+                        { supplier: { contactPerson: { contains: v } } },
+                        { supplier: { phone: { contains: v } } },
+                      ]),
+                      ...buildProductItemOr(),
+                    ],
+                  }
+                : {}),
+            },
+            include: {
+              supplier: { select: { id: true, companyName: true, contactPerson: true, phone: true, currentPayable: true } },
+              purchase: { select: { invoiceNumber: true } },
+              items: {
+                include: {
+                  product: {
+                    select: {
+                      id: true,
+                      name: true,
+                      sku: true,
+                      brand: true,
+                      category: { select: { name: true } },
+                      unit: { select: { symbol: true } },
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { returnDate: 'desc' },
+            take: Math.min(limit, 150),
+          })
+        : Promise.resolve([]),
+
+      // Payments (when searching by ref, party, phone, notes, or date/channel)
+      prisma.payment.findMany({
+        where: {
+          ...(dateFilter ? { paymentDate: dateFilter } : {}),
+          ...(entityId
+            ? { OR: [{ customerId: entityId }, { supplierId: entityId }] }
+            : scope === 'CUSTOMERS'
+              ? { customerId: { not: null } }
+              : scope === 'SUPPLIERS'
+                ? { supplierId: { not: null } }
+                : {}),
+          ...(variants.length > 0
+            ? {
+                OR: variants.flatMap((v) => [
+                  { receiptNumber: { contains: v } },
+                  { reference: { contains: v } },
+                  { notes: { contains: v } },
+                  { customer: { shopName: { contains: v } } },
+                  { customer: { ownerName: { contains: v } } },
+                  { customer: { phone: { contains: v } } },
+                  { supplier: { companyName: { contains: v } } },
+                  { supplier: { contactPerson: { contains: v } } },
+                  { supplier: { phone: { contains: v } } },
+                ]),
+              }
+            : {}),
+        },
+        include: {
+          customer: { select: { id: true, shopName: true, ownerName: true, phone: true, currentReceivable: true } },
+          supplier: { select: { id: true, companyName: true, contactPerson: true, phone: true, currentPayable: true } },
+        },
+        orderBy: { paymentDate: 'desc' },
+        take: Math.min(limit, 100),
+      }),
+    ]);
+
+    const results: any[] = [];
+    const partyKeys = new Set<string>();
+    let totalDebit = 0;
+    let totalCredit = 0;
+    let totalMatchedQty = 0;
+
+    // 1. Customer Sales
+    for (const s of sales) {
+      const itemsSummary = s.items.map((it) => {
+        const prodText = `${it.product?.name || ''} ${it.product?.sku || ''} ${it.product?.brand || ''} ${it.product?.category?.name || ''}`;
+        const isMatch = tokens.length > 0 && tokensMatchText(tokens, prodText);
+        return {
+          productId: it.productId,
+          name: it.product?.name || '',
+          sku: it.product?.sku || '',
+          brand: it.product?.brand || '',
+          category: it.product?.category?.name || '',
+          unit: it.unitType === 'PRIMARY' ? (it.product?.primaryUnit?.symbol || 'Ctn') : (it.product?.unit?.symbol || 'Pcs'),
+          quantity: Number(it.quantity),
+          rate: Number(it.unitPrice),
+          total: Number(it.totalPrice),
+          isMatch,
+        };
+      });
+
+      const haystack = `${s.invoiceNumber} ${s.notes || ''} ${s.customer?.shopName || ''} ${s.customer?.ownerName || ''} ${s.customer?.phone || ''} ${itemsSummary.map((i) => `${i.name} ${i.sku} ${i.brand} ${i.category}`).join(' ')}`;
+      if (!tokensMatchText(tokens, haystack)) continue;
+
+      const matchedItems = itemsSummary.filter((i) => i.isMatch);
+      const matchedQty = matchedItems.reduce((sum, i) => sum + i.quantity, 0);
+      totalMatchedQty += matchedQty;
+      const debit = Number(s.netAmount || 0);
+      const credit = Number(s.receivedAmount || 0);
+      totalDebit += debit;
+      totalCredit += credit;
+      partyKeys.add(`C:${s.customerId}`);
+
+      results.push({
+        id: `sale-${s.id}`,
+        entryId: s.id,
+        referenceId: s.id,
+        invoiceNumber: s.invoiceNumber,
+        partyType: 'CUSTOMER',
+        partyId: s.customerId,
+        partyName: s.customer?.shopName || 'Customer',
+        ownerName: s.customer?.ownerName || '',
+        phone: s.customer?.phone || '',
+        date: s.saleDate,
+        transactionType: 'SALE_INVOICE',
+        channel: s.saleType === 'COUNTER' ? 'COUNTER' : 'VAN',
+        channelLabel: s.saleType === 'COUNTER' ? 'Shop / Counter' : 'Van Delivery',
+        description: `Sale Invoice #${s.invoiceNumber}${s.status === 'CANCELLED' ? ' [CANCELLED]' : ''}`,
+        status: s.status,
+        debit,
+        credit,
+        currentBalance: Number(s.customer?.currentReceivable || 0),
+        items: itemsSummary,
+        matchedItems,
+        matchedQty,
+      });
+    }
+
+    // 2. Customer Sales Returns
+    for (const r of salesReturns) {
+      const itemsSummary = r.items.map((it) => {
+        const prodText = `${it.product?.name || ''} ${it.product?.sku || ''} ${it.product?.brand || ''} ${it.product?.category?.name || ''}`;
+        const isMatch = tokens.length > 0 && tokensMatchText(tokens, prodText);
+        return {
+          productId: it.productId,
+          name: it.product?.name || '',
+          sku: it.product?.sku || '',
+          brand: it.product?.brand || '',
+          category: it.product?.category?.name || '',
+          unit: it.product?.unit?.symbol || 'Pcs',
+          quantity: Number(it.quantity),
+          rate: Number(it.unitPrice),
+          total: Number(it.totalRefund),
+          isMatch,
+        };
+      });
+
+      const haystack = `${r.returnNumber} ${r.reason || ''} ${r.sale?.invoiceNumber || ''} ${r.customer?.shopName || ''} ${r.customer?.ownerName || ''} ${r.customer?.phone || ''} ${itemsSummary.map((i) => `${i.name} ${i.sku} ${i.brand} ${i.category}`).join(' ')}`;
+      if (!tokensMatchText(tokens, haystack)) continue;
+
+      const matchedItems = itemsSummary.filter((i) => i.isMatch);
+      const matchedQty = matchedItems.reduce((sum, i) => sum + i.quantity, 0);
+      totalMatchedQty += matchedQty;
+      const credit = Number(r.totalRefund || 0);
+      totalCredit += credit;
+      partyKeys.add(`C:${r.customerId}`);
+
+      results.push({
+        id: `sret-${r.id}`,
+        entryId: r.id,
+        referenceId: r.id,
+        invoiceNumber: r.returnNumber,
+        partyType: 'CUSTOMER',
+        partyId: r.customerId,
+        partyName: r.customer?.shopName || 'Customer',
+        ownerName: r.customer?.ownerName || '',
+        phone: r.customer?.phone || '',
+        date: r.returnDate,
+        transactionType: 'SALE_RETURN',
+        channel: r.sale?.saleType === 'VAN' ? 'VAN' : 'COUNTER',
+        channelLabel: r.sale?.saleType === 'VAN' ? 'Van Delivery' : 'Shop / Counter',
+        description: `Sales Return #${r.returnNumber}${r.sale?.invoiceNumber ? ` (Inv #${r.sale.invoiceNumber})` : ''}`,
+        status: (r.reason || '').startsWith('[CLAIM_META:') ? 'CLAIM' : 'RETURN',
+        debit: 0,
+        credit,
+        currentBalance: Number(r.customer?.currentReceivable || 0),
+        items: itemsSummary,
+        matchedItems,
+        matchedQty,
+      });
+    }
+
+    // 3. Supplier Purchases
+    for (const p of purchases) {
+      const itemsSummary = p.items.map((it) => {
+        const prodText = `${it.product?.name || ''} ${it.product?.sku || ''} ${it.product?.brand || ''} ${it.product?.category?.name || ''}`;
+        const isMatch = tokens.length > 0 && tokensMatchText(tokens, prodText);
+        return {
+          productId: it.productId,
+          name: it.product?.name || '',
+          sku: it.product?.sku || '',
+          brand: it.product?.brand || '',
+          category: it.product?.category?.name || '',
+          unit: it.unitType === 'PRIMARY' ? (it.product?.primaryUnit?.symbol || 'Ctn') : (it.product?.unit?.symbol || 'Pcs'),
+          quantity: Number(it.quantity),
+          rate: Number(it.unitCost),
+          total: Number(it.totalCost),
+          isMatch,
+        };
+      });
+
+      const haystack = `${p.invoiceNumber} ${p.notes || ''} ${p.supplier?.companyName || ''} ${p.supplier?.contactPerson || ''} ${p.supplier?.phone || ''} ${itemsSummary.map((i) => `${i.name} ${i.sku} ${i.brand} ${i.category}`).join(' ')}`;
+      if (!tokensMatchText(tokens, haystack)) continue;
+
+      const matchedItems = itemsSummary.filter((i) => i.isMatch);
+      const matchedQty = matchedItems.reduce((sum, i) => sum + i.quantity, 0);
+      totalMatchedQty += matchedQty;
+      const credit = Number(p.netAmount || 0);
+      const debit = Number(p.paidAmount || 0);
+      totalCredit += credit;
+      totalDebit += debit;
+      partyKeys.add(`S:${p.supplierId}`);
+
+      results.push({
+        id: `pur-${p.id}`,
+        entryId: p.id,
+        referenceId: p.id,
+        invoiceNumber: p.invoiceNumber,
+        partyType: 'SUPPLIER',
+        partyId: p.supplierId,
+        partyName: p.supplier?.companyName || 'Supplier',
+        ownerName: p.supplier?.contactPerson || '',
+        phone: p.supplier?.phone || '',
+        date: p.purchaseDate,
+        transactionType: 'PURCHASE_INVOICE',
+        channel: 'COUNTER',
+        channelLabel: 'Purchase Inward',
+        description: `Purchase Bill #${p.invoiceNumber}`,
+        status: 'COMPLETED',
+        debit,
+        credit,
+        currentBalance: Number(p.supplier?.currentPayable || 0),
+        items: itemsSummary,
+        matchedItems,
+        matchedQty,
+      });
+    }
+
+    // 4. Supplier Purchase Returns
+    for (const pr of purchaseReturns) {
+      const itemsSummary = pr.items.map((it) => {
+        const prodText = `${it.product?.name || ''} ${it.product?.sku || ''} ${it.product?.brand || ''} ${it.product?.category?.name || ''}`;
+        const isMatch = tokens.length > 0 && tokensMatchText(tokens, prodText);
+        return {
+          productId: it.productId,
+          name: it.product?.name || '',
+          sku: it.product?.sku || '',
+          brand: it.product?.brand || '',
+          category: it.product?.category?.name || '',
+          unit: it.product?.unit?.symbol || 'Pcs',
+          quantity: Number(it.quantity),
+          rate: Number(it.unitCost),
+          total: Number(it.totalCost),
+          isMatch,
+        };
+      });
+
+      const haystack = `${pr.returnNumber} ${pr.reason || ''} ${pr.purchase?.invoiceNumber || ''} ${pr.supplier?.companyName || ''} ${pr.supplier?.contactPerson || ''} ${pr.supplier?.phone || ''} ${itemsSummary.map((i) => `${i.name} ${i.sku} ${i.brand} ${i.category}`).join(' ')}`;
+      if (!tokensMatchText(tokens, haystack)) continue;
+
+      const matchedItems = itemsSummary.filter((i) => i.isMatch);
+      const matchedQty = matchedItems.reduce((sum, i) => sum + i.quantity, 0);
+      totalMatchedQty += matchedQty;
+      const debit = Number(pr.totalAmount || 0);
+      totalDebit += debit;
+      partyKeys.add(`S:${pr.supplierId}`);
+
+      results.push({
+        id: `pret-${pr.id}`,
+        entryId: pr.id,
+        referenceId: pr.id,
+        invoiceNumber: pr.returnNumber,
+        partyType: 'SUPPLIER',
+        partyId: pr.supplierId,
+        partyName: pr.supplier?.companyName || 'Supplier',
+        ownerName: pr.supplier?.contactPerson || '',
+        phone: pr.supplier?.phone || '',
+        date: pr.returnDate,
+        transactionType: 'PURCHASE_RETURN',
+        channel: 'COUNTER',
+        channelLabel: 'Purchase Return',
+        description: `Purchase Return #${pr.returnNumber}${pr.purchase?.invoiceNumber ? ` (Bill #${pr.purchase.invoiceNumber})` : ''}`,
+        status: 'RETURN',
+        debit,
+        credit: 0,
+        currentBalance: Number(pr.supplier?.currentPayable || 0),
+        items: itemsSummary,
+        matchedItems,
+        matchedQty,
+      });
+    }
+
+    // 5. Payments
+    for (const p of payments) {
+      const isCust = Boolean(p.customerId);
+      const isVan = (p.notes || '').includes('[VAN]') || /\bvan\b/i.test(p.notes || '') || (p.notes || '').includes('وین');
+      if (channel === 'VAN' && !isVan) continue;
+      if (channel === 'COUNTER' && isVan) continue;
+
+      const partyName = isCust ? (p.customer?.shopName || 'Customer') : (p.supplier?.companyName || 'Supplier');
+      const ownerName = isCust ? (p.customer?.ownerName || '') : (p.supplier?.contactPerson || '');
+      const phone = isCust ? (p.customer?.phone || '') : (p.supplier?.phone || '');
+      const cleanNotes = (p.notes || '')
+        .replace(/\[(CASH_IN|CASH_OUT|VAN)\]\s*/gi, '')
+        .replace(/\[(?:INV|BILL):[^\]]+\]\s*/gi, '')
+        .trim();
+
+      const haystack = `${p.receiptNumber} ${p.reference || ''} ${cleanNotes} ${partyName} ${ownerName} ${phone}`;
+      if (!tokensMatchText(tokens, haystack)) continue;
+
+      const isCashOut = (p.notes || '').includes('[CASH_OUT]') || (p.notes || '').toLowerCase().includes('cash out') || (p.notes || '').toLowerCase().includes('adaiyigi');
+      const isCashIn = (p.notes || '').includes('[CASH_IN]') || (p.notes || '').toLowerCase().includes('cash in') || (p.notes || '').toLowerCase().includes('wasooli');
+      const dirIn = isCust ? !isCashOut : isCashIn;
+      const amt = Number(p.amount || 0);
+      const debit = dirIn ? 0 : amt;
+      const credit = dirIn ? amt : 0;
+      totalDebit += debit;
+      totalCredit += credit;
+      partyKeys.add(`${isCust ? 'C' : 'S'}:${isCust ? p.customerId : p.supplierId}`);
+
+      results.push({
+        id: `pay-${p.id}`,
+        entryId: p.id,
+        referenceId: p.receiptNumber,
+        invoiceNumber: p.receiptNumber,
+        partyType: isCust ? 'CUSTOMER' : 'SUPPLIER',
+        partyId: isCust ? p.customerId : p.supplierId,
+        partyName,
+        ownerName,
+        phone,
+        date: p.paymentDate,
+        transactionType: isCust ? 'CUSTOMER_PAYMENT' : 'SUPPLIER_PAYMENT',
+        channel: isVan ? 'VAN' : 'COUNTER',
+        channelLabel: isVan ? 'Van Collection' : 'Shop / Counter',
+        description: `${dirIn ? 'Cash In / Wasooli' : 'Cash Out / Payment'} #${p.receiptNumber}${cleanNotes ? ` - ${cleanNotes}` : ''}`,
+        status: p.paymentMethod || 'CASH',
+        debit,
+        credit,
+        currentBalance: isCust ? Number(p.customer?.currentReceivable || 0) : Number(p.supplier?.currentPayable || 0),
+        items: [],
+        matchedItems: [],
+        matchedQty: 0,
+      });
+    }
+
+    // Sort newest first
+    results.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.json({
+      success: true,
+      results: results.slice(0, limit),
+      summary: {
+        totalMatches: results.length,
+        uniqueParties: partyKeys.size,
+        totalDebit: Number(totalDebit.toFixed(2)),
+        totalCredit: Number(totalCredit.toFixed(2)),
+        totalMatchedQty: Number(totalMatchedQty.toFixed(2)),
+      },
+    });
+  } catch (error: any) {
+    console.error('universalLedgerSearch error:', error);
+    res.status(500).json({ success: false, message: error.message || 'Universal ledger search failed' });
   }
 };
