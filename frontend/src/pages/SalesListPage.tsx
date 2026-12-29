@@ -1297,8 +1297,8 @@ export const SalesListPage: React.FC = () => {
                       </div>
                     )}
                   </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <td style={{ minWidth: '185px' }}>
+                    <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
                       {s.notes?.includes('"status":"PENDING_DELIVERY"') && (
                         <button
                           type="button"
@@ -1323,28 +1323,29 @@ export const SalesListPage: React.FC = () => {
                       <button
                         onClick={() => setSelectedSale(s)}
                         className="btn btn-outline btn-sm"
-                        style={{ padding: '4px 8px' }}
+                        style={{ padding: '3px 7px', fontSize: '0.74rem', gap: '3px' }}
                         title="View / Print Receipt"
                       >
-                        <Eye size={14} /> View
+                        <Eye size={13} /> View
                       </button>
 
                       <button
                         onClick={() => sendInvoiceOnWhatsApp(s, settings)}
                         className="btn btn-sm"
                         style={{
-                          padding: '4px 8px',
+                          padding: '3px 7px',
+                          fontSize: '0.74rem',
                           backgroundColor: '#dcfce7',
                           color: '#15803d',
                           border: '1px solid #86efac',
                           fontWeight: 600,
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '4px'
+                          gap: '3px'
                         }}
                         title="Send Invoice on WhatsApp"
                       >
-                        <MessageCircle size={13} /> WhatsApp
+                        <MessageCircle size={12} /> WhatsApp
                       </button>
 
                       {/* Edit / Correct Invoice (Admin or with edit permission) */}
@@ -1353,18 +1354,19 @@ export const SalesListPage: React.FC = () => {
                           onClick={() => openEditModal(s)}
                           className="btn btn-sm"
                           style={{
-                            padding: '4px 8px',
+                            padding: '3px 7px',
+                            fontSize: '0.74rem',
                             backgroundColor: '#e0e7ff',
                             color: '#4338ca',
                             border: '1px solid #c7d2fe',
                             fontWeight: 600,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: '4px'
+                            gap: '3px'
                           }}
                           title="Edit: Fix fake or wrong bill / products"
                         >
-                          <Edit3 size={13} /> Edit
+                          <Edit3 size={12} /> Edit
                         </button>
                       )}
 
