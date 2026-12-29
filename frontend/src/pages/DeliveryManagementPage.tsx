@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
@@ -774,7 +775,7 @@ export const DeliveryManagementPage: React.FC = () => {
                         <td className="font-mono" style={{ fontWeight: 800, color: '#d97706' }}>
                           {del.deliveryNumber}
                         </td>
-                        <td>{new Date(del.date).toLocaleDateString()}</td>
+                        <td>{formatDateDMY(del.date)}</td>
                         <td style={{ fontWeight: 800 }}>
                           <span style={{ backgroundColor: '#f1f5f9', padding: '3px 8px', borderRadius: '6px' }}>
                             {del.vehicle?.vehicleNumber}
@@ -1744,7 +1745,7 @@ export const DeliveryManagementPage: React.FC = () => {
                   Van Delivery Closing & Return Reconciliation Sheet (شام کی واپسی رپورٹ)
                 </h3>
                 <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                  Date: {new Date(selectedReport.date).toLocaleDateString()} | Run #{selectedReport.deliveryNumber}
+                  Date: {formatDateDMY(selectedReport.date)} | Run #{selectedReport.deliveryNumber}
                 </div>
               </div>
 

@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import { ProductScanner } from '../components/ProductScanner';
 import React, { useEffect, useState, useRef } from 'react';
@@ -110,7 +111,7 @@ const PosLiveClock: React.FC = React.memo(() => {
         <Clock size={12} /> POS Date & Time
       </div>
       <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f59e0b', marginTop: '2px' }}>
-        {time.toLocaleDateString()} {time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
+        {formatDateDMY(time)} {time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
       </div>
     </div>
   );
@@ -3047,7 +3048,7 @@ export const SalesmanPortal: React.FC = () => {
                         <History size={14} color="#059669" />
                         <span>
                           <b>Customer Past Agreed Rate:</b> Rs. {item.rateInfo.suggestedRate.toLocaleString()} on{' '}
-                          {item.rateInfo.previousDate ? new Date(item.rateInfo.previousDate).toLocaleDateString() : 'Previous Order'}{' '}
+                          {item.rateInfo.previousDate ? formatDateDMY(item.rateInfo.previousDate) : 'Previous Order'}{' '}
                           (Inv #{item.rateInfo.previousInvoice || 'N/A'})
                         </span>
                       </div>
@@ -4667,7 +4668,7 @@ export const SalesmanPortal: React.FC = () => {
                   {(posPrintFields.invoiceNumber !== false || posPrintFields.dateTime !== false) && (
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       {posPrintFields.invoiceNumber !== false ? <span><b>INV #:</b> {completedSale.invoiceNumber}</span> : <span />}
-                      {posPrintFields.dateTime !== false && <span><b>DATE:</b> {new Date(completedSale.saleDate || completedSale.createdAt).toLocaleDateString()}</span>}
+                      {posPrintFields.dateTime !== false && <span><b>DATE:</b> {formatDateDMY(completedSale.saleDate || completedSale.createdAt)}</span>}
                     </div>
                   )}
                   {(posPrintFields.customerName !== false || posPrintFields.customerPhone !== false) && (
@@ -5639,7 +5640,7 @@ export const SalesmanPortal: React.FC = () => {
                         return (
                         <tr key={s.id}>
                           <td className="font-mono" style={{ fontWeight: 700, color: '#d97706' }}>{s.invoiceNumber}</td>
-                          <td>{new Date(s.saleDate).toLocaleDateString('en-GB')}</td>
+                          <td>{formatDateDMY(s.saleDate)}</td>
                           <td style={{ fontWeight: 600 }}>{s.customer?.shopName || 'Walk-in'}</td>
                           <td>
                             {(s.items || []).map((it: any) => {

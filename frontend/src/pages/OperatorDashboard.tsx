@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
@@ -332,7 +333,7 @@ export const OperatorDashboard: React.FC = () => {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', paddingTop: '4px', borderTop: '1px solid #f1f5f9' }}>
                   <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                    {new Date(pd.saleDate).toLocaleDateString()}
+                    {formatDateDMY(pd.saleDate)}
                   </span>
                   <button
                     type="button"

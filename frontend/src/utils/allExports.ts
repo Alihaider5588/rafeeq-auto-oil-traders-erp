@@ -1,3 +1,4 @@
+import { formatDateDMY } from './dateFormat';
 import { Customer, Product, Sale, Supplier } from '../types';
 import { MultiFormatExportDataset } from './multiFormatExport';
 import { stripAllInternalTags } from './tagUtils';
@@ -89,7 +90,7 @@ export const buildSalesDataset = (sales: Sale[], subtitle = 'All Sales'): MultiF
     return [
       i + 1,
       s.invoiceNumber,
-      new Date(s.saleDate).toLocaleDateString('en-GB'),
+      formatDateDMY(s.saleDate),
       s.customer?.shopName || 'Walk-in Customer',
       s.salesman?.fullName || 'Counter',
       s.saleType || 'VAN',
@@ -137,7 +138,7 @@ export const buildPurchasesDataset = (purchases: any[], subtitle = 'All Purchase
     return [
       i + 1,
       p.invoiceNumber || '-',
-      new Date(p.purchaseDate).toLocaleDateString('en-GB'),
+      formatDateDMY(p.purchaseDate),
       p.supplier?.companyName || 'Supplier',
       p.items?.length || 0,
       gross,
@@ -170,7 +171,7 @@ export const buildExpensesDataset = (expenses: any[], subtitle = 'Daily Expenses
   const total = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
   const rows = expenses.map((e, i) => [
     i + 1,
-    new Date(e.expenseDate || e.createdAt).toLocaleDateString('en-GB'),
+    formatDateDMY(e.expenseDate || e.createdAt),
     e.category || 'General',
     e.description || '-',
     e.paymentMethod || 'CASH',
@@ -287,7 +288,7 @@ export const buildSingleLedgerDataset = (
       numericCols: [5, 6, 7],
       rows: entries.map((e, i) => [
         i + 1,
-        new Date(e.date).toLocaleDateString('en-GB'),
+        formatDateDMY(e.date),
         e.transactionType || e.type || '-',
         e.referenceId || '-',
         e.description || '-',
@@ -349,7 +350,7 @@ export const buildWarrantyClaimsDataset = (claims: any[], subtitle = 'All Claims
       rows: claims.map((c, i) => [
         i + 1,
         c.claimNumber || c.id?.slice(0, 8) || '-',
-        new Date(c.createdAt || c.claimDate).toLocaleDateString('en-GB'),
+        formatDateDMY(c.createdAt || c.claimDate),
         c.customer?.shopName || c.customerName || '-',
         c.product?.name || c.productName || '-',
         Number(c.quantity || 1),

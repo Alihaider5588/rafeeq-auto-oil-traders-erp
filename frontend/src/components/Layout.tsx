@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -655,7 +656,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               color: '#334155',
               fontWeight: 700
             }}>
-              <span>{new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              <span>{formatDateDMY(new Date())}</span>
             </div>
           </div>
         </header>

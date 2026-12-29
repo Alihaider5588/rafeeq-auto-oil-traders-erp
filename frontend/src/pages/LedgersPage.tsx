@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import api from '../services/api';
@@ -52,12 +53,7 @@ export const formatPakistanDateTime = (dateStrOrObj?: string | Date | null): str
   try {
     const d = new Date(dateStrOrObj);
     if (isNaN(d.getTime())) return '-';
-    const dateFormatted = d.toLocaleDateString('en-GB', {
-      timeZone: 'Asia/Karachi',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    const dateFormatted = formatDateDMY(d);
     const timeFormatted = d.toLocaleTimeString('en-US', {
       timeZone: 'Asia/Karachi',
       hour: '2-digit',
@@ -75,12 +71,7 @@ export const formatPakistanDateOnly = (dateStrOrObj?: string | Date | null): str
   try {
     const d = new Date(dateStrOrObj);
     if (isNaN(d.getTime())) return '-';
-    return d.toLocaleDateString('en-GB', {
-      timeZone: 'Asia/Karachi',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    return formatDateDMY(d);
   } catch {
     return String(dateStrOrObj);
   }
@@ -738,7 +729,7 @@ export const LedgersPage: React.FC = () => {
     const ref = (entry.referenceId || '').toLowerCase();
     const desc = (entry.description || '').toLowerCase();
     const tStr = typeStr.toLowerCase();
-    const dateStr = entry.date ? new Date(entry.date).toLocaleDateString().toLowerCase() : '';
+    const dateStr = entry.date ? formatDateDMY(entry.date).toLowerCase() : '';
     const debitStr = entry.debit ? String(entry.debit) : '';
     const creditStr = entry.credit ? String(entry.credit) : '';
     const runBalStr = entry.runningBalance ? String(entry.runningBalance) : '';

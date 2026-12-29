@@ -20,7 +20,7 @@ export const TodayReportPanel: React.FC = () => {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<any>(null);
-  const [activeSubTab, setActiveSubTab] = useState<'DISPATCHES' | 'PAYMENTS' | 'EXPENSES'>('DISPATCHES');
+  const [activeSubTab, setActiveSubTab] = useState<'DISPATCHES' | 'PURCHASES' | 'PAYMENTS' | 'EXPENSES'>('DISPATCHES');
 
   const fetchReport = async (
     sDate = startDate,
@@ -199,6 +199,11 @@ export const TodayReportPanel: React.FC = () => {
           <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#dc2626', fontVariantNumeric: 'tabular-nums' }}>Rs. {Math.round(summary.totalCashOut ?? ((summary.totalPaymentsOut || 0) + (summary.totalExpenses || 0))).toLocaleString()}</div>
           <div style={{ fontSize: '0.7rem', color: '#991b1b' }}>Exp: {Math.round(summary.totalExpenses || 0).toLocaleString()} | Pay: {Math.round(summary.totalPaymentsOut || 0).toLocaleString()}</div>
         </div>
+        <div style={{ backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '6px', padding: '10px 12px' }}>
+          <div style={{ fontSize: '0.72rem', color: '#5b21b6', fontWeight: 700 }}>Purchases In ({summary.totalPurchaseBills || 0} bills)</div>
+          <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#6d28d9', fontVariantNumeric: 'tabular-nums' }}>Rs. {Math.round(summary.totalPurchasesAmount || 0).toLocaleString()}</div>
+          <div style={{ fontSize: '0.7rem', color: '#5b21b6' }}>Paid: {Math.round(summary.totalPurchasePaid || 0).toLocaleString()} | Due: {Math.round(summary.totalPurchaseRemaining || 0).toLocaleString()}</div>
+        </div>
         <div style={{ backgroundColor: '#0f172a', border: '1px solid #0f172a', borderRadius: '6px', padding: '10px 12px' }}>
           <div style={{ fontSize: '0.72rem', color: '#cbd5e1', fontWeight: 700 }}>Net Cash Movement</div>
           <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fbbf24', fontVariantNumeric: 'tabular-nums' }}>Rs. {Math.round(summary.netCashMovement ?? ((summary.totalPaymentsIn || 0) - (summary.totalPaymentsOut || 0) - (summary.totalExpenses || 0))).toLocaleString()}</div>
@@ -263,8 +268,11 @@ export const TodayReportPanel: React.FC = () => {
         <button type="button" onClick={() => setActiveSubTab('DISPATCHES')} className={`btn btn-sm ${activeSubTab === 'DISPATCHES' ? 'btn-primary' : 'btn-outline'}`}>
           📦 Product Dispatches ({report?.productDispatches?.length || 0})
         </button>
+        <button type="button" onClick={() => setActiveSubTab('PURCHASES')} className={`btn btn-sm ${activeSubTab === 'PURCHASES' ? 'btn-primary' : 'btn-outline'}`} style={activeSubTab === 'PURCHASES' ? { backgroundColor: '#6d28d9', borderColor: '#6d28d9' } : { color: '#6d28d9', borderColor: '#c4b5fd' }}>
+          🛒 Purchases Inward ({report?.purchaseItems?.length || 0})
+        </button>
         <button type="button" onClick={() => setActiveSubTab('PAYMENTS')} className={`btn btn-sm ${activeSubTab === 'PAYMENTS' ? 'btn-success' : 'btn-outline'}`}>
-          💵 Payments Received / Paid ({report?.payments?.length || 0})
+          💵 Ledger Receivings / Paid ({report?.payments?.length || 0})
         </button>
         <button type="button" onClick={() => setActiveSubTab('EXPENSES')} className={`btn btn-sm ${activeSubTab === 'EXPENSES' ? 'btn-danger' : 'btn-outline'}`}>
           🧾 Expenses ({report?.expenses?.length || 0})
@@ -303,6 +311,46 @@ export const TodayReportPanel: React.FC = () => {
                       <td style={{ textAlign: 'right' }}>Rs. {Number(d.unitPrice).toLocaleString()}</td>
                       <td style={{ textAlign: 'right', fontWeight: 800 }}>Rs. {Number(d.totalPrice).toLocaleString()}</td>
                       <td>{d.salesmanName}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {activeSubTab === 'PURCHASES' && (
+          <div className="table-container" style={{ marginBottom: 0 }}>
+            <table className="data-table" style={{ fontSize: '0.8rem' }}>
+              <thead>
+                <tr>
+                  <th>Bill #</th>
+                  <th>Supplier (Kis Se Aya)</th>
+                  <th>Product (Kya Maal Aya)</th>
+                  <th style={{ textAlign: 'center' }}>Qty</th>
+                  <th style={{ textAlign: 'right' }}>Cost Rate</th>
+                  <th style={{ textAlign: 'right' }}>Total</th>
+                  <th>Method</th>
+                  <th>Entered By</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(report?.purchaseItems || []).length === 0 ? (
+                  <tr><td colSpan={8} style={{ textAlign: 'center', padding: '20px', color: '#64748b' }}>No purchases inward found for selected date/filter.</td></tr>
+                ) : (
+                  report.purchaseItems.map((it: any) => (
+                    <tr key={it.id}>
+                      <td className="font-mono" style={{ fontWeight: 700, color: '#6d28d9' }}>{it.invoiceNumber}</td>
+                      <td style={{ fontWeight: 600 }}>
+                        {it.supplierName}
+                        {it.supplierPhone ? <div style={{ fontSize: '0.68rem', color: '#64748b' }}>{it.supplierPhone}</div> : null}
+                      </td>
+                      <td><strong>{it.productName}</strong> {it.sku ? <span style={{ fontSize: '0.7rem', color: '#64748b' }}>({it.sku})</span> : null}</td>
+                      <td style={{ textAlign: 'center', fontWeight: 700 }}>{it.quantity} {it.unitSymbol}</td>
+                      <td style={{ textAlign: 'right' }}>Rs. {Number(it.unitCost).toLocaleString()}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 800, color: '#5b21b6' }}>Rs. {Number(it.totalCost).toLocaleString()}</td>
+                      <td><span className="badge badge-neutral">{it.paymentMethod}</span></td>
+                      <td>{it.createdByName}</td>
                     </tr>
                   ))
                 )}

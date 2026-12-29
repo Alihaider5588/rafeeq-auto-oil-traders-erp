@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import React, { useEffect, useRef, useState } from 'react';
 import { Search, X, Loader2, ExternalLink, Eye, Filter, ChevronDown, ChevronUp, Package } from 'lucide-react';
 import jsPDF from 'jspdf';
@@ -62,7 +63,7 @@ export interface LedgerUniversalSearchProps {
 
 const fmtDate = (d: string) => {
   const dt = new Date(d);
-  return isNaN(dt.getTime()) ? '-' : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return isNaN(dt.getTime()) ? '-' : formatDateDMY(dt);
 };
 
 const fmtNum = (n: number) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });

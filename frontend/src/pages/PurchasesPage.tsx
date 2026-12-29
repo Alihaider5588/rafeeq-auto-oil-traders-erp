@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import { ProductScanner, useScannerEnabled } from '../components/ProductScanner';
 import React, { useEffect, useState, useRef } from 'react';
@@ -863,7 +864,7 @@ export const PurchasesPage: React.FC = () => {
                     )}
                   </td>
                   <td>
-                    <div style={{ fontWeight: 600 }}>{new Date(p.purchaseDate).toLocaleDateString()}</div>
+                    <div style={{ fontWeight: 600 }}>{formatDateDMY(p.purchaseDate)}</div>
                     <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
                       {new Date(p.purchaseDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                     </div>
@@ -2161,7 +2162,7 @@ export const PurchasesPage: React.FC = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
                     <span style={{ color: '#64748b' }}>Received Date:</span>
                     <span style={{ fontWeight: 600 }}>
-                      {new Date(selectedPurchase.purchaseDate).toLocaleDateString()} {new Date(selectedPurchase.purchaseDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
+                      {formatDateDMY(selectedPurchase.purchaseDate)} {new Date(selectedPurchase.purchaseDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
@@ -2447,7 +2448,7 @@ export const PurchasesPage: React.FC = () => {
                         {selectedPurchase.purchaseReturns.map((pr: any) => (
                           <div key={pr.id} style={{ borderTop: '1px dashed #fde68a', paddingTop: '5px', marginTop: '5px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: '#78350f' }}>
-                              <span>#{pr.returnNumber} ({new Date(pr.returnDate).toLocaleDateString()}) — {pr.reason}</span>
+                              <span>#{pr.returnNumber} ({formatDateDMY(pr.returnDate)}) — {pr.reason}</span>
                               <span>- Rs. {Number(pr.totalAmount).toLocaleString()}</span>
                             </div>
                             <div style={{ fontSize: '10.5px', color: '#92400e', marginTop: '2px' }}>

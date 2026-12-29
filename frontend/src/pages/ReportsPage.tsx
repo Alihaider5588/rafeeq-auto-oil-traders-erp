@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
@@ -1127,7 +1128,7 @@ export const ReportsPage: React.FC = () => {
                       <tr key={inv.id}>
                         <td className="font-mono" style={{ fontWeight: 800, color: '#d97706' }}>{inv.invoiceNumber}</td>
                         <td style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                          {new Date(inv.date).toLocaleDateString('en-GB')}
+                          {formatDateDMY(inv.date)}
                         </td>
                         <td style={{ fontWeight: 600 }}>{inv.customerName}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }}>

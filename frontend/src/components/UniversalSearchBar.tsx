@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
@@ -393,7 +394,7 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
                   rows={results.sales.map((s: any) => ({
                     key: s.id,
                     primary: `#${s.invoiceNumber} — ${s.customerName}`,
-                    secondary: `${new Date(s.date).toLocaleDateString()} • ${s.channel} • ${s.productsPreview || ''}`,
+                    secondary: `${formatDateDMY(s.date)} • ${s.channel} • ${s.productsPreview || ''}`,
                     right: `Rs. ${Number(s.netAmount).toLocaleString()}`,
                     badge: Number(s.remainingBalance) > 0 ? `Credit: Rs. ${Number(s.remainingBalance).toLocaleString()}` : 'PAID',
                     badgeColor: Number(s.remainingBalance) > 0 ? '#b45309' : '#15803d',
@@ -408,7 +409,7 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
                   rows={results.purchases.map((p: any) => ({
                     key: p.id,
                     primary: `#${p.invoiceNumber} — ${p.supplierName}`,
-                    secondary: `${new Date(p.date).toLocaleDateString()} • ${p.productsPreview || ''}`,
+                    secondary: `${formatDateDMY(p.date)} • ${p.productsPreview || ''}`,
                     right: `Rs. ${Number(p.netAmount).toLocaleString()}`,
                     badge: Number(p.remainingAmount) > 0 ? `Payable: Rs. ${Number(p.remainingAmount).toLocaleString()}` : 'PAID',
                     badgeColor: Number(p.remainingAmount) > 0 ? '#dc2626' : '#15803d',
@@ -472,7 +473,7 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
                   rows={results.salesReturns.map((r: any) => ({
                     key: r.id,
                     primary: `${r.returnNumber} — ${r.customerName} (Inv #${r.invoiceNumber})`,
-                    secondary: `${new Date(r.date).toLocaleDateString()} • ${r.productsPreview || r.reason || ''}`,
+                    secondary: `${formatDateDMY(r.date)} • ${r.productsPreview || r.reason || ''}`,
                     right: `Rs. ${Number(r.totalAmount).toLocaleString()}`,
                     badge: 'RETURN',
                     badgeColor: '#b45309',
@@ -487,7 +488,7 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
                   rows={results.purchaseReturns.map((r: any) => ({
                     key: r.id,
                     primary: `${r.returnNumber} — ${r.supplierName} (Bill #${r.invoiceNumber})`,
-                    secondary: `${new Date(r.date).toLocaleDateString()} • ${r.productsPreview || r.reason || ''}`,
+                    secondary: `${formatDateDMY(r.date)} • ${r.productsPreview || r.reason || ''}`,
                     right: `Rs. ${Number(r.totalAmount).toLocaleString()}`,
                     badge: 'PUR RET',
                     badgeColor: '#991b1b',
@@ -502,7 +503,7 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
                   rows={results.stockMovements.map((m: any) => ({
                     key: m.id,
                     primary: `${m.productName} (${m.sku})`,
-                    secondary: `${new Date(m.date).toLocaleDateString()} • ${m.prevStock ?? m.previousStock} → ${m.newStock} ${m.unitSymbol} • ${m.description || ''}`,
+                    secondary: `${formatDateDMY(m.date)} • ${m.prevStock ?? m.previousStock} → ${m.newStock} ${m.unitSymbol} • ${m.description || ''}`,
                     right: `${m.quantity > 0 ? '+' : ''}${m.quantity} ${m.unitSymbol}`,
                     badge: m.movementType,
                     badgeColor: '#0369a1',
@@ -517,7 +518,7 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
                   rows={results.payments.map((p: any) => ({
                     key: p.id,
                     primary: `${p.receiptNumber} — ${p.partyName}`,
-                    secondary: `${new Date(p.date).toLocaleDateString()} • ${p.paymentMethod} ${p.reference ? `• Ref: ${p.reference}` : ''}`,
+                    secondary: `${formatDateDMY(p.date)} • ${p.paymentMethod} ${p.reference ? `• Ref: ${p.reference}` : ''}`,
                     right: `Rs. ${Number(p.amount).toLocaleString()}`,
                     badge: p.partyType,
                     badgeColor: '#0369a1',
@@ -532,7 +533,7 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
                   rows={results.expenses.map((ex: any) => ({
                     key: ex.id,
                     primary: `${ex.category}`,
-                    secondary: `${new Date(ex.date).toLocaleDateString()} • ${ex.paymentMethod} • ${ex.description || ''}`,
+                    secondary: `${formatDateDMY(ex.date)} • ${ex.paymentMethod} • ${ex.description || ''}`,
                     right: `Rs. ${Number(ex.amount).toLocaleString()}`,
                     badge: 'EXPENSE',
                     badgeColor: '#dc2626',

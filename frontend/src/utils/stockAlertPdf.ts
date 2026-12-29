@@ -1,3 +1,4 @@
+import { formatDateDMY } from './dateFormat';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Product } from '../types';
@@ -39,7 +40,7 @@ export const exportStockAlertsPDF = (products: Product[], title = 'CRITICAL MINI
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'normal');
   const now = new Date();
-  const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const dateStr = formatDateDMY(now);
   const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   doc.text(`Generated: ${dateStr} ${timeStr}`, pageWidth - 70, 15);
   doc.setFont('helvetica', 'bold');

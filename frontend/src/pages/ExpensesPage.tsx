@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
@@ -418,7 +419,7 @@ export const ExpensesPage: React.FC = () => {
                   return (
                     <tr key={exp.id}>
                       <td style={{ fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>
-                        <div>{d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+                        <div>{formatDateDMY(d)}</div>
                         <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
                           {d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                         </div>

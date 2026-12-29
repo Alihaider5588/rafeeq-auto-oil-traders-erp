@@ -1,3 +1,4 @@
+import { formatDateDMY } from './dateFormat';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Customer, Supplier, Product, Sale } from '../types';
@@ -43,7 +44,7 @@ const drawCompanyBanner = (doc: jsPDF, title: string, subtitle?: string) => {
 
   // Date and Time on right
   const now = new Date();
-  const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const dateStr = formatDateDMY(now);
   const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
@@ -166,7 +167,7 @@ export const exportSalesPDF = (sales: Sale[], subtitle: string = 'All Sales') =>
     return [
       idx + 1,
       s.invoiceNumber,
-      new Date(s.saleDate).toLocaleDateString('en-GB'),
+      formatDateDMY(s.saleDate),
       s.customer?.shopName || 'Walk-in Customer',
       s.salesman?.fullName || 'Counter',
       s.saleType || 'VAN',
@@ -250,7 +251,7 @@ export const exportPurchasesPDF = (purchases: any[], subtitle: string = 'All Pur
     return [
       idx + 1,
       p.invoiceNumber,
-      new Date(p.purchaseDate).toLocaleDateString('en-GB'),
+      formatDateDMY(p.purchaseDate),
       p.supplier?.companyName || '---',
       p.supplier?.ownerName || '---',
       `${itemCount} Products`,
@@ -545,7 +546,7 @@ export const exportSingleLedgerStatementPDF = (
     return cols.map((c) => {
       switch (c.key) {
         case 'idx': return idx + 1;
-        case 'date': return new Date(e.date).toLocaleDateString('en-GB') + ' ' + new Date(e.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        case 'date': return formatDateDMY(e.date) + ' ' + new Date(e.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         case 'type': return e.transactionType || 'ENTRY';
         case 'desc': return e.description || e.notes || '---';
         case 'debit': return dr > 0 ? `Rs. ${dr.toLocaleString()}` : '---';
@@ -617,7 +618,7 @@ export const exportExpensesPDF = (expenses: any[], subtitle: string = 'Daily Exp
     const expDate = e.expenseDate || e.date || e.createdAt || new Date();
     return [
       idx + 1,
-      new Date(expDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      formatDateDMY(expDate),
       e.category || 'GENERAL',
       e.description || '---',
       e.paymentMethod || 'CASH',
@@ -948,7 +949,7 @@ export const exportWarrantyClaimsPDF = (claims: any[], subtitle: string = 'Warra
     return [
       idx + 1,
       c.returnNumber || '---',
-      new Date(c.returnDate).toLocaleDateString(),
+      formatDateDMY(c.returnDate),
       c.customer?.shopName || 'Customer',
       c.originalInvoice || '-',
       itemsStr,

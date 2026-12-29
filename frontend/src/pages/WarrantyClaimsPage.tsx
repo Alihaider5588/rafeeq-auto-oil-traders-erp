@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useState, useEffect, useMemo } from 'react';
 import api from '../services/api';
@@ -400,7 +401,7 @@ export const WarrantyClaimsPage: React.FC = () => {
                         {c.returnNumber}
                       </div>
                       <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '2px' }}>
-                        {new Date(c.returnDate).toLocaleDateString()} {new Date(c.returnDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
+                        {formatDateDMY(c.returnDate)} {new Date(c.returnDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                       </div>
                     </td>
 

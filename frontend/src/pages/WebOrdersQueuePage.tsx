@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
@@ -434,7 +435,7 @@ export const WebOrdersQueuePage: React.FC = () => {
 
                   {isConfirmed && ord.confirmedAt && (
                     <div style={{ fontSize: '0.82rem', color: '#16a34a', fontWeight: 600 }}>
-                      ✓ Confirmed on {new Date(ord.confirmedAt).toLocaleDateString()}
+                      ✓ Confirmed on {formatDateDMY(ord.confirmedAt)}
                     </div>
                   )}
 

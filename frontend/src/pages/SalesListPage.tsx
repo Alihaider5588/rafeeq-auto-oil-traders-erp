@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState, useRef } from 'react';
 import api from '../services/api';
@@ -997,7 +998,7 @@ export const SalesListPage: React.FC = () => {
                     return (
                       <tr key={c.id}>
                         <td>
-                          <div style={{ fontWeight: 600 }}>{new Date(c.returnDate).toLocaleDateString()}</div>
+                          <div style={{ fontWeight: 600 }}>{formatDateDMY(c.returnDate)}</div>
                           <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
                             {new Date(c.returnDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                           </div>
@@ -1195,7 +1196,7 @@ export const SalesListPage: React.FC = () => {
                     )}
                   </td>
                   <td>
-                    <div style={{ fontWeight: 600 }}>{new Date(s.saleDate).toLocaleDateString()}</div>
+                    <div style={{ fontWeight: 600 }}>{formatDateDMY(s.saleDate)}</div>
                     <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
                       {new Date(s.saleDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
                     </div>
@@ -1778,7 +1779,7 @@ export const SalesListPage: React.FC = () => {
                 {(posPrintFields.invoiceNumber !== false || posPrintFields.dateTime !== false) && (
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     {posPrintFields.invoiceNumber !== false ? <span><b>INV #:</b> {selectedSale.invoiceNumber}</span> : <span />}
-                    {posPrintFields.dateTime !== false && <span><b>DATE:</b> {new Date(selectedSale.saleDate).toLocaleDateString()} {new Date(selectedSale.saleDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}</span>}
+                    {posPrintFields.dateTime !== false && <span><b>DATE:</b> {formatDateDMY(selectedSale.saleDate)} {new Date(selectedSale.saleDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}</span>}
                   </div>
                 )}
                 {(posPrintFields.customerName !== false || posPrintFields.customerPhone !== false) && (
@@ -2489,7 +2490,7 @@ export const SalesListPage: React.FC = () => {
                               {r.lastInvoice || '—'}
                             </td>
                             <td style={{ fontSize: '0.82rem', color: '#475569' }}>
-                              {r.lastDate ? new Date(r.lastDate).toLocaleDateString() : '—'}
+                              {r.lastDate ? formatDateDMY(r.lastDate) : '—'}
                             </td>
                           </tr>
                         );

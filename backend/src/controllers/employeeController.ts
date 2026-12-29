@@ -113,6 +113,7 @@ export const updateEmployee = async (req: AuthenticatedRequest, res: Response): 
     const data = req.body;
 
     const updateData: any = {};
+    if (data.employeeCode) updateData.employeeCode = data.employeeCode;
     if (data.fullName) updateData.fullName = data.fullName;
     if (data.phone) updateData.phone = data.phone;
     if (data.designation) updateData.designation = data.designation;

@@ -1,3 +1,4 @@
+import { formatDateDMY } from './dateFormat';
 export function formatPhoneForWhatsApp(phone?: string | null): string {
   if (!phone) return '';
   const digits = String(phone).replace(/\D/g, '');
@@ -16,7 +17,7 @@ export function buildWhatsAppInvoiceMessage(sale: any, settings?: any): string {
   const dateObj = new Date(sale?.saleDate || sale?.createdAt || Date.now());
   const dateStr = isNaN(dateObj.getTime())
     ? ''
-    : dateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    : formatDateDMY(dateObj);
   const customerName = sale?.customer?.shopName || 'Walk-in Customer';
   const channelLabel = sale?.saleType === 'COUNTER' ? 'Shop / Counter' : 'Van Delivery';
 

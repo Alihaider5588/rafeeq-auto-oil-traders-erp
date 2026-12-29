@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
@@ -919,7 +920,7 @@ export const ConfidentialBrandPage: React.FC = () => {
                   purchases.map(pur => (
                     <tr key={pur.id}>
                       <td style={{ fontWeight: 700, color: '#b91c1c' }}>{pur.purchaseNumber}</td>
-                      <td>{new Date(pur.date).toLocaleDateString()}</td>
+                      <td>{formatDateDMY(pur.date)}</td>
                       <td style={{ fontWeight: 600 }}>{pur.supplier?.name || 'Direct / Spot Cash'}</td>
                       <td>
                         {pur.items.map(it => (
@@ -1022,7 +1023,7 @@ export const ConfidentialBrandPage: React.FC = () => {
                   sales.map(s => (
                     <tr key={s.id}>
                       <td style={{ fontWeight: 700, color: '#b91c1c' }}>{s.saleNumber}</td>
-                      <td>{new Date(s.date).toLocaleDateString()}</td>
+                      <td>{formatDateDMY(s.date)}</td>
                       <td style={{ fontWeight: 600 }}>{s.customerName}</td>
                       <td>
                         {s.items.map(it => (

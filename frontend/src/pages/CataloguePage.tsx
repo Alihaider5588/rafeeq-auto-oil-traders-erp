@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
@@ -325,7 +326,7 @@ export const CataloguePage: React.FC = () => {
     // Date stamp
     doc.setFontSize(9);
     doc.setTextColor(203, 213, 225);
-    doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')}`, pageWidth - 45, 13);
+    doc.text(`Generated: ${formatDateDMY(new Date())}`, pageWidth - 45, 13);
 
     // 2. Prepare Dynamic Headers
     const headerRow: string[] = ['#'];

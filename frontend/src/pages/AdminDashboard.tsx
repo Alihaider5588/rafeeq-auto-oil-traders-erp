@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
@@ -137,7 +138,7 @@ export const AdminDashboard: React.FC = () => {
   const vanPct = totalTodaySales > 0 ? Math.max(0, 100 - counterPct) : 0;
   const profitMarginPct = totalTodaySales > 0 ? ((Number(today?.netProfit || 0) / totalTodaySales) * 100).toFixed(1) : '0.0';
   const shortageCount = Number(alerts?.outOfStockCount || 0) + Number(alerts?.lowStockCount || 0);
-  const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const todayLabel = formatDateDMY(new Date());
 
   // Build real 7-day sales trend from live recentSales (zero dummy data)
   const trendPoints = (() => {
@@ -1044,7 +1045,7 @@ export const AdminDashboard: React.FC = () => {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
                   <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                    {new Date(pd.saleDate).toLocaleDateString()}
+                    {formatDateDMY(pd.saleDate)}
                   </span>
                   <button
                     type="button"

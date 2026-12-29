@@ -934,7 +934,7 @@ export const getDailyDetailedReport = async (req: AuthenticatedRequest, res: Res
     const payFilter = String(paymentType).toUpperCase();
     const q = typeof search === 'string' ? search.trim().toLowerCase() : '';
 
-    const [salesRaw, paymentsRaw, expensesRaw, users] = await Promise.all([
+    const [salesRaw, paymentsRaw, expensesRaw, purchasesRaw, users] = await Promise.all([
       prisma.sale.findMany({
         where: {
           saleDate: { gte, lte },
@@ -966,6 +966,27 @@ export const getDailyDetailedReport = async (req: AuthenticatedRequest, res: Res
       prisma.expense.findMany({
         where: { expenseDate: { gte, lte } },
         orderBy: { expenseDate: 'desc' },
+      }),
+      prisma.purchase.findMany({
+        where: { purchaseDate: { gte, lte } },
+        include: {
+          supplier: { select: { id: true, companyName: true, contactPerson: true, phone: true } },
+          items: {
+            include: {
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  sku: true,
+                  brand: true,
+                  unit: { select: { symbol: true } },
+                  primaryUnit: { select: { symbol: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { purchaseDate: 'desc' },
       }),
       prisma.user.findMany({ select: { id: true, fullName: true } }),
     ]);
@@ -1084,7 +1105,7 @@ export const getDailyDetailedReport = async (req: AuthenticatedRequest, res: Res
         const isCashOut = notesRaw.includes('[CASH_OUT]') || notesRaw.toLowerCase().includes('cash out') || notesRaw.toLowerCase().includes('adaiyigi');
         const isCashIn = notesRaw.includes('[CASH_IN]') || notesRaw.toLowerCase().includes('cash in') || notesRaw.toLowerCase().includes('wasooli');
         const direction = isCust ? (isCashOut ? 'OUT' : 'IN') : (isCashIn ? 'IN' : 'OUT');
-        const isVan = notesRaw.includes('[VAN]') || notesRaw.toLowerCase().includes('van') || notesRaw.includes('وین');
+        const isVan = notesRaw.includes('[VAN]') || /\bvan\b/i.test(notesRaw) || notesRaw.includes('وین');
 
         return {
           id: p.id,
@@ -1155,6 +1176,71 @@ export const getDailyDetailedReport = async (req: AuthenticatedRequest, res: Res
     const totalCashOut = totalPaymentsOut + totalExpenses;
     const netCashMovement = totalCashIn - totalCashOut;
 
+    // Map & filter today's purchases (incoming stock & supplier details)
+    const purchaseItems: any[] = [];
+    const purchases = purchasesRaw
+      .filter((pur) => {
+        if (!q) return true;
+        const matchBill = (pur.invoiceNumber || '').toLowerCase().includes(q);
+        const matchSupp = (pur.supplier?.companyName || '').toLowerCase().includes(q) || (pur.supplier?.contactPerson || '').toLowerCase().includes(q);
+        const matchProd = pur.items.some((it) =>
+          (it.product?.name || '').toLowerCase().includes(q) ||
+          (it.product?.sku || '').toLowerCase().includes(q) ||
+          (it.product?.brand || '').toLowerCase().includes(q)
+        );
+        return matchBill || matchSupp || matchProd;
+      })
+      .map((pur) => {
+        for (const it of pur.items) {
+          const matchesItem = !q ||
+            (pur.invoiceNumber || '').toLowerCase().includes(q) ||
+            (pur.supplier?.companyName || '').toLowerCase().includes(q) ||
+            (it.product?.name || '').toLowerCase().includes(q) ||
+            (it.product?.sku || '').toLowerCase().includes(q) ||
+            (it.product?.brand || '').toLowerCase().includes(q);
+          if (!matchesItem) continue;
+          const unitSymbol = it.unitType === 'PRIMARY'
+            ? (it.product?.primaryUnit?.symbol || 'Ctn')
+            : (it.product?.unit?.symbol || 'Pc');
+          purchaseItems.push({
+            id: `${pur.id}-${it.id}`,
+            purchaseId: pur.id,
+            invoiceNumber: pur.invoiceNumber,
+            purchaseDate: pur.purchaseDate,
+            supplierName: pur.supplier?.companyName || 'Supplier',
+            supplierPhone: pur.supplier?.phone || '',
+            productName: it.product?.name || 'Product',
+            sku: it.product?.sku || '',
+            brand: it.product?.brand || '',
+            quantity: Number(it.quantity),
+            unitSymbol,
+            unitCost: Number(it.unitCost),
+            totalCost: Number(it.totalCost),
+            paymentMethod: pur.paymentMethod,
+            paidAmount: Number(pur.paidAmount || 0),
+            remainingAmount: Number(pur.remainingAmount || 0),
+            createdByName: userMap.get(pur.createdById) || 'Staff',
+          });
+        }
+        return {
+          id: pur.id,
+          invoiceNumber: pur.invoiceNumber,
+          purchaseDate: pur.purchaseDate,
+          supplierName: pur.supplier?.companyName || 'Supplier',
+          supplierPhone: pur.supplier?.phone || '',
+          netAmount: Number(pur.netAmount),
+          paidAmount: Number(pur.paidAmount || 0),
+          remainingAmount: Number(pur.remainingAmount || 0),
+          paymentMethod: pur.paymentMethod,
+          itemCount: pur.items.length,
+          createdByName: userMap.get(pur.createdById) || 'Staff',
+        };
+      });
+
+    const totalPurchasesAmount = purchases.reduce((sum, pur) => sum + pur.netAmount, 0);
+    const totalPurchasePaid = purchases.reduce((sum, pur) => sum + pur.paidAmount, 0);
+    const totalPurchaseRemaining = purchases.reduce((sum, pur) => sum + pur.remainingAmount, 0);
+
     res.json({
       success: true,
       data: {
@@ -1176,6 +1262,10 @@ export const getDailyDetailedReport = async (req: AuthenticatedRequest, res: Res
           totalCashIn,
           totalCashOut,
           netCashMovement,
+          totalPurchaseBills: purchases.length,
+          totalPurchasesAmount,
+          totalPurchasePaid,
+          totalPurchaseRemaining,
           channelBreakdown: channelTotals,
         },
         sales: filteredSales.map((s) => ({
@@ -1193,6 +1283,8 @@ export const getDailyDetailedReport = async (req: AuthenticatedRequest, res: Res
           itemCount: s.items.length,
         })),
         productDispatches,
+        purchases,
+        purchaseItems,
         payments,
         expenses,
       },

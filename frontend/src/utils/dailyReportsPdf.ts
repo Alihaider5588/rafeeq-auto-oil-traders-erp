@@ -1,3 +1,4 @@
+import { formatDateDMY } from './dateFormat';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { COMPANY_HEADER } from './pdfExportUtils';
@@ -25,7 +26,7 @@ const drawBanner = (doc: jsPDF, title: string, subtitle: string) => {
   doc.text(title.toUpperCase(), 14, 22);
 
   const now = new Date();
-  const printed = `${now.toLocaleDateString('en-GB')} ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
+  const printed = `${formatDateDMY(now)} ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(226, 232, 240);
@@ -250,13 +251,46 @@ export const exportTodayActivityReportPDF = (report: any) => {
     y += 12;
   }
 
+  // 3b. Purchases Inward (Today's Incoming Stock & Suppliers)
+  if ((report.purchaseItems || []).length > 0) {
+    if (y > 165) { doc.addPage(); y = 18; }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`3. Purchases Inward (${report.purchaseItems.length} items | Rs. ${Math.round(report.summary?.totalPurchasesAmount || 0).toLocaleString()})`, 14, y);
+    autoTable(doc, {
+      startY: y + 2,
+      head: [['#', 'Bill #', 'Supplier', 'Product', 'Qty', 'Cost Rate', 'Total (Rs.)', 'Method', 'By']],
+      body: report.purchaseItems.map((it: any, i: number) => [
+        i + 1,
+        it.invoiceNumber,
+        it.supplierName,
+        it.productName,
+        `${it.quantity} ${it.unitSymbol}`,
+        `Rs. ${Number(it.unitCost || 0).toLocaleString()}`,
+        `Rs. ${Number(it.totalCost || 0).toLocaleString()}`,
+        it.paymentMethod || '-',
+        it.createdByName || '-',
+      ]),
+      theme: 'grid',
+      headStyles: { fillColor: [109, 40, 217], textColor: [255, 255, 255], fontSize: 7.2, fontStyle: 'bold' },
+      styles: { fontSize: 6.8, cellPadding: 1.8 },
+      columnStyles: {
+        0: { cellWidth: 7, halign: 'center' },
+        5: { halign: 'right' },
+        6: { halign: 'right', fontStyle: 'bold' },
+      },
+    });
+    y = ((doc as any).lastAutoTable?.finalY || y + 10) + 7;
+  }
+
   // 4. Expenses
   if ((report.expenses || []).length > 0) {
     if (y > 165) { doc.addPage(); y = 18; }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
     doc.setTextColor(15, 23, 42);
-    doc.text(`3. Daily Expenses (${report.expenses.length} rows)`, 14, y);
+    doc.text(`4. Daily Expenses (${report.expenses.length} rows)`, 14, y);
     autoTable(doc, {
       startY: y + 2,
       head: [['#', 'Category', 'Description', 'Method', 'Amount (Rs.)', 'Recorded By']],
@@ -392,6 +426,24 @@ export const buildTodayActivityDataset = (report: any): MultiFormatExportDataset
           Number(p.amount || 0),
           [p.reference, p.notes].filter(Boolean).join(' | ') || '-',
           p.recordedByName,
+        ]),
+      },
+      {
+        name: 'Purchases Inward',
+        headers: ['#', 'Bill #', 'Supplier', 'Product', 'SKU', 'Qty', 'Unit', 'Cost Rate (Rs.)', 'Total (Rs.)', 'Method', 'By'],
+        numericCols: [5, 7, 8],
+        rows: (report.purchaseItems || []).map((it: any, i: number) => [
+          i + 1,
+          it.invoiceNumber,
+          it.supplierName,
+          it.productName,
+          it.sku || '-',
+          Number(it.quantity || 0),
+          it.unitSymbol || 'Pc',
+          Number(it.unitCost || 0),
+          Number(it.totalCost || 0),
+          it.paymentMethod || '-',
+          it.createdByName || '-',
         ]),
       },
       {

@@ -1,3 +1,4 @@
+import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
@@ -92,11 +93,13 @@ export const EmployeesPage: React.FC = () => {
   const [employeeSearch, setEmployeeSearch] = useState('');
   const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [showEmployeeModal, setShowEmployeeModal] = useState(false);
+  const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
   const [empForm, setEmpForm] = useState({
     employeeCode: '',
     fullName: '',
     phone: '',
     designation: 'Field Salesman',
+    status: 'ACTIVE' as 'ACTIVE' | 'INACTIVE',
     salaryType: 'MONTHLY' as 'MONTHLY' | 'DAILY',
     basicSalary: 30000,
     allowances: 0,
@@ -178,34 +181,61 @@ export const EmployeesPage: React.FC = () => {
     }
   };
 
-  const handleCreateEmployee = async (e: React.FormEvent) => {
+  const resetEmpForm = () => {
+    setEditingEmployeeId(null);
+    setEmpForm({
+      employeeCode: '',
+      fullName: '',
+      phone: '',
+      designation: 'Field Salesman',
+      status: 'ACTIVE',
+      salaryType: 'MONTHLY',
+      basicSalary: 30000,
+      allowances: 0,
+      workSchedule: '6 Days / Week (9am - 8pm)',
+      notes: '',
+    });
+  };
+
+  const openEditEmployeeModal = (emp: Employee) => {
+    setEditingEmployeeId(emp.id);
+    setEmpForm({
+      employeeCode: emp.employeeCode || '',
+      fullName: emp.fullName || '',
+      phone: emp.phone || '',
+      designation: emp.designation || '',
+      status: (emp.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') as 'ACTIVE' | 'INACTIVE',
+      salaryType: (emp.salaryType === 'DAILY' ? 'DAILY' : 'MONTHLY') as 'MONTHLY' | 'DAILY',
+      basicSalary: Number(emp.basicSalary || 0),
+      allowances: Number(emp.allowances || 0),
+      workSchedule: emp.workSchedule || '6 Days / Week (9am - 8pm)',
+      notes: (emp as any).notes || '',
+    });
+    setShowEmployeeModal(true);
+  };
+
+  const handleSaveEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEditEmployee) {
       alert('Aapke pas employee add/edit karne ki ijazat nahi hai (No Edit Permission).');
       return;
     }
     try {
-      const res = await api.post('/hr/employees', {
+      const payload = {
         ...empForm,
         basicSalary: parseFloat(String(empForm.basicSalary)) || 0,
-      });
+        allowances: parseFloat(String(empForm.allowances)) || 0,
+      };
+      const res = editingEmployeeId
+        ? await api.put(`/hr/employees/${editingEmployeeId}`, payload)
+        : await api.post('/hr/employees', payload);
       if (res.data?.success) {
         setShowEmployeeModal(false);
-        setEmpForm({
-          employeeCode: '',
-          fullName: '',
-          phone: '',
-          designation: 'Field Salesman',
-          salaryType: 'MONTHLY',
-          basicSalary: 30000,
-          allowances: 0,
-          workSchedule: '6 Days / Week (9am - 8pm)',
-          notes: '',
-        });
+        resetEmpForm();
         fetchEmployees();
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to add employee');
+      alert(err.response?.data?.message || (editingEmployeeId ? 'Failed to update employee' : 'Failed to add employee'));
     }
   };
 
@@ -315,7 +345,7 @@ export const EmployeesPage: React.FC = () => {
       const res = await api.post(`/hr/payroll/${selectedPayroll.id}/pay`, {
         paidAmount: parseFloat(String(disburseAmount)) || 0,
         paymentMethod: disburseMethod,
-        notes: `Disbursed on ${new Date().toLocaleDateString()}`,
+        notes: `Disbursed on ${formatDateDMY(new Date())}`,
       });
       if (res.data?.success) {
         setShowPayModal(false);
@@ -364,7 +394,7 @@ export const EmployeesPage: React.FC = () => {
 
         {activeTab === 'employees' && canEditEmployee && (
           <button
-            onClick={() => setShowEmployeeModal(true)}
+            onClick={() => { resetEmpForm(); setShowEmployeeModal(true); }}
             style={{
               backgroundColor: '#d97706',
               color: '#ffffff',
@@ -561,28 +591,53 @@ export const EmployeesPage: React.FC = () => {
                         {emp.status}
                       </span>
                     </td>
-                    <td style={{ textAlign: 'center' }}>
-                      {canDeleteEmployee && (
-                        <button
-                          onClick={() => handleDeleteEmployee(emp)}
-                          style={{
-                            backgroundColor: '#fee2e2',
-                            color: '#b91c1c',
-                            border: '1px solid #fecaca',
-                            borderRadius: '6px',
-                            padding: '5px 10px',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
-                          title="Remove Employee"
-                        >
-                          Remove
-                        </button>
-                      )}
+                    <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                        {canEditEmployee && (
+                          <button
+                            type="button"
+                            onClick={() => openEditEmployeeModal(emp)}
+                            style={{
+                              backgroundColor: '#eff6ff',
+                              color: '#1d4ed8',
+                              border: '1px solid #bfdbfe',
+                              borderRadius: '6px',
+                              padding: '5px 10px',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}
+                            title="Edit Employee Details"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {canDeleteEmployee && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEmployee(emp)}
+                            style={{
+                              backgroundColor: '#fee2e2',
+                              color: '#b91c1c',
+                              border: '1px solid #fecaca',
+                              borderRadius: '6px',
+                              padding: '5px 10px',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}
+                            title="Remove Employee"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -897,7 +952,7 @@ export const EmployeesPage: React.FC = () => {
                         const isOff = att.status === 'ABSENT' || att.status === 'HALF_DAY' || att.status === 'LEAVE';
                         return (
                           <tr key={att.id} style={{ backgroundColor: isOff ? '#fffbfb' : 'transparent' }}>
-                            <td><strong>{dateObj.toLocaleDateString()}</strong></td>
+                            <td><strong>{formatDateDMY(dateObj)}</strong></td>
                             <td style={{ color: '#64748b', fontSize: '0.82rem' }}>
                               {dateObj.toLocaleDateString('en-US', { weekday: 'short' })}
                             </td>
@@ -1120,7 +1175,7 @@ export const EmployeesPage: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL: ADD EMPLOYEE */}
+      {/* MODAL: ADD / EDIT EMPLOYEE */}
       {showEmployeeModal && (
         <div style={{
           position: 'fixed',
@@ -1135,16 +1190,18 @@ export const EmployeesPage: React.FC = () => {
           <div style={{
             backgroundColor: '#ffffff',
             borderRadius: '16px',
-            maxWidth: '540px',
+            maxWidth: '560px',
             width: '100%',
-            padding: '28px',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            padding: '24px',
             boxShadow: '0 20px 40px rgba(0,0,0,0.2)'
           }}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '0 0 20px 0', color: '#0f172a' }}>
-              Add New Staff / Employee Record
+            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: '0 0 18px 0', color: '#0f172a' }}>
+              {editingEmployeeId ? 'Edit Staff / Employee Record' : 'Add New Staff / Employee Record'}
             </h2>
 
-            <form onSubmit={handleCreateEmployee} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <form onSubmit={handleSaveEmployee} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={{ fontSize: '0.8rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>
@@ -1233,10 +1290,52 @@ export const EmployeesPage: React.FC = () => {
                 </div>
               </div>
 
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>
+                    Allowances (PKR)
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={empForm.allowances}
+                    onChange={(e) => setEmpForm({ ...empForm, allowances: e.target.value as any })}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>
+                    Status
+                  </label>
+                  <select
+                    value={empForm.status}
+                    onChange={(e) => setEmpForm({ ...empForm, status: e.target.value as 'ACTIVE' | 'INACTIVE' })}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="INACTIVE">INACTIVE</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.8rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '4px' }}>
+                  Work Schedule
+                </label>
+                <input
+                  type="text"
+                  placeholder="6 Days / Week (9am - 8pm)"
+                  value={empForm.workSchedule}
+                  onChange={(e) => setEmpForm({ ...empForm, workSchedule: e.target.value })}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                />
+              </div>
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
                 <button
                   type="button"
-                  onClick={() => setShowEmployeeModal(false)}
+                  onClick={() => { setShowEmployeeModal(false); resetEmpForm(); }}
                   style={{ padding: '9px 16px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
                 >
                   Cancel
@@ -1245,7 +1344,7 @@ export const EmployeesPage: React.FC = () => {
                   type="submit"
                   style={{ padding: '9px 20px', borderRadius: '6px', border: 'none', background: '#d97706', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
                 >
-                  Save Record
+                  {editingEmployeeId ? 'Update Employee' : 'Save Record'}
                 </button>
               </div>
             </form>
