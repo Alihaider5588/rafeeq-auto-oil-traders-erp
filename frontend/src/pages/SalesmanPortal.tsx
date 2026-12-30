@@ -728,9 +728,13 @@ export const SalesmanPortal: React.FC = () => {
   const previousDebt = isWalkIn ? 0 : Number(selectedCustomer?.currentReceivable || 0);
   const customerCreditLimit = isWalkIn ? 0 : Number(selectedCustomer?.creditLimit || 0);
 
-  const totalBill = cart.reduce(
-    (sum, item) => sum + (parseFloat(String(item.unitPrice)) || 0) * (parseFloat(String(item.quantity)) || 0),
-    0
+  const totalBill = Number(
+    cart
+      .reduce(
+        (sum, item) => sum + (parseFloat(String(item.unitPrice)) || 0) * (parseFloat(String(item.quantity)) || 0),
+        0
+      )
+      .toFixed(2)
   );
 
   const numReceived = parseFloat(String(receivedPayment)) || 0;
@@ -967,7 +971,7 @@ export const SalesmanPortal: React.FC = () => {
         affectedCount++;
         // Apply discount on current bill custom price (not database catalog price)
         const currentCustomRate = parseFloat(String(item.originalPrice !== undefined && item.originalPrice !== '' ? item.originalPrice : item.unitPrice)) || 0;
-        const discountedPrice = Math.max(0, Math.round(currentCustomRate * (1 - pct / 100)));
+        const discountedPrice = Math.max(0, Number((currentCustomRate * (1 - pct / 100)).toFixed(2)));
         return {
           ...item,
           originalPrice: currentCustomRate,
