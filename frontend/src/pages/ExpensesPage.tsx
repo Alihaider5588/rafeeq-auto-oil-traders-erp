@@ -1,4 +1,5 @@
 import { formatDateDMY } from '../utils/dateFormat';
+import { DateTimeInputDMY } from '../components/DateTimeInputDMY';
 import '../rafiq-workspace.css';
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
@@ -673,11 +674,10 @@ export const ExpensesPage: React.FC = () => {
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
                     Voucher Date & Time (تاریخ و وقت)
                   </label>
-                  <input
-                    type="datetime-local"
+                  <DateTimeInputDMY
                     required
                     value={form.date}
-                    onChange={e => setForm({ ...form, date: e.target.value })}
+                    onChange={val => setForm({ ...form, date: val })}
                     style={{
                       width: '100%',
                       padding: '10px 12px',

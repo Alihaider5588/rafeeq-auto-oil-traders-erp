@@ -43,6 +43,7 @@ import { printReceiptElement } from '../utils/printReceiptHelper';
 import { extractJsonTag, removeJsonTag } from '../utils/tagUtils';
 import { usePrintFieldVisibility } from '../utils/printFieldConfig';
 import { PrintFieldCustomizer } from '../components/PrintFieldCustomizer';
+import { DateTimeInputDMY } from '../components/DateTimeInputDMY';
 
 export interface PosDraftOrder {
   id: string;
@@ -2390,12 +2391,11 @@ export const SalesmanPortal: React.FC = () => {
               Invoice time · وقت
             </span>
           </div>
-          <input
-            type="datetime-local"
+          <DateTimeInputDMY
             className="form-control"
             value={posSaleDate}
-            onChange={(e) => setPosSaleDate(e.target.value)}
-            style={{ width: 'auto', minWidth: '220px', fontWeight: 800, height: '36px', fontSize: '0.85rem' }}
+            onChange={(val) => setPosSaleDate(val)}
+            style={{ width: 'auto', minWidth: '215px', fontWeight: 800, height: '36px', fontSize: '0.85rem' }}
           />
         </div>
 

@@ -1,3 +1,4 @@
+import { DateTimeInputDMY } from '../components/DateTimeInputDMY';
 import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
@@ -2878,12 +2879,12 @@ export const LedgersPage: React.FC = () => {
                   <label className="form-label" style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
                     <Calendar size={14} /> Voucher Date & Time (تاریخ اور وقت - PKT)
                   </label>
-                  <input
-                    type="datetime-local"
+                  <DateTimeInputDMY
                     className="form-control"
                     value={payDate}
-                    onChange={(e) => setPayDate(e.target.value)}
+                    onChange={(val) => setPayDate(val)}
                     required
+                    style={{ width: '100%' }}
                   />
                 </div>
 

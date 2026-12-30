@@ -1,4 +1,5 @@
 import { formatDateDMY } from '../utils/dateFormat';
+import { DateTimeInputDMY } from '../components/DateTimeInputDMY';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState, useRef } from 'react';
 import api from '../services/api';
@@ -2580,12 +2581,12 @@ export const SalesListPage: React.FC = () => {
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
                     Invoice Date & Time (تاریخ / وقت):
                   </label>
-                  <input
-                    type="datetime-local"
+                  <DateTimeInputDMY
                     className="form-control"
                     value={editSaleDate}
-                    onChange={(e) => setEditSaleDate(e.target.value)}
+                    onChange={(val) => setEditSaleDate(val)}
                     required
+                    style={{ width: '100%' }}
                   />
                 </div>
               </div>

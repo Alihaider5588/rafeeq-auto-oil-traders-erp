@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
-import { RefreshCw, Search, BarChart3, Calendar } from 'lucide-react';
+import { RefreshCw, Search, BarChart3, Calendar, ChevronDown, ChevronRight } from 'lucide-react';
 import { exportTodayActivityReportPDF, buildTodayActivityDataset } from '../utils/dailyReportsPdf';
 import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
 import { ExportDropdown } from './ExportDropdown';
@@ -21,6 +21,46 @@ export const TodayReportPanel: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<any>(null);
   const [activeSubTab, setActiveSubTab] = useState<'DISPATCHES' | 'PURCHASES' | 'PAYMENTS' | 'EXPENSES'>('DISPATCHES');
+  const [expandedInvoices, setExpandedInvoices] = useState<Set<string>>(new Set());
+
+  const groupedDispatches = useMemo(() => {
+    const map = new Map<string, {
+      invoiceNumber: string;
+      channel: string;
+      paymentStatus: string;
+      customerName: string;
+      salesmanName: string;
+      totalAmount: number;
+      items: any[];
+    }>();
+    for (const d of (report?.productDispatches || [])) {
+      const key = d.invoiceNumber || d.id;
+      if (!map.has(key)) {
+        map.set(key, {
+          invoiceNumber: d.invoiceNumber,
+          channel: d.channel,
+          paymentStatus: d.paymentStatus,
+          customerName: d.customerName,
+          salesmanName: d.salesmanName,
+          totalAmount: 0,
+          items: [],
+        });
+      }
+      const grp = map.get(key)!;
+      grp.totalAmount += Number(d.totalPrice || 0);
+      grp.items.push(d);
+    }
+    return Array.from(map.values());
+  }, [report?.productDispatches]);
+
+  const toggleInvoiceExpand = (invNum: string) => {
+    setExpandedInvoices((prev) => {
+      const next = new Set(prev);
+      if (next.has(invNum)) next.delete(invNum);
+      else next.add(invNum);
+      return next;
+    });
+  };
 
   const fetchReport = async (
     sDate = startDate,
@@ -266,7 +306,7 @@ export const TodayReportPanel: React.FC = () => {
       {/* Sub Tabs */}
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', padding: '0 16px 10px 16px', borderBottom: '1px solid #e2e8f0' }}>
         <button type="button" onClick={() => setActiveSubTab('DISPATCHES')} className={`btn btn-sm ${activeSubTab === 'DISPATCHES' ? 'btn-primary' : 'btn-outline'}`}>
-          📦 Product Dispatches ({report?.productDispatches?.length || 0})
+          📦 Product Dispatches ({groupedDispatches.length} bills)
         </button>
         <button type="button" onClick={() => setActiveSubTab('PURCHASES')} className={`btn btn-sm ${activeSubTab === 'PURCHASES' ? 'btn-primary' : 'btn-outline'}`} style={activeSubTab === 'PURCHASES' ? { backgroundColor: '#6d28d9', borderColor: '#6d28d9' } : { color: '#6d28d9', borderColor: '#c4b5fd' }}>
           🛒 Purchases Inward ({report?.purchaseItems?.length || 0})
@@ -289,30 +329,106 @@ export const TodayReportPanel: React.FC = () => {
                   <th>Channel</th>
                   <th>Type</th>
                   <th>Customer</th>
-                  <th>Product</th>
-                  <th style={{ textAlign: 'center' }}>Qty</th>
-                  <th style={{ textAlign: 'right' }}>Rate</th>
-                  <th style={{ textAlign: 'right' }}>Total</th>
+                  <th>Products (Dropdown)</th>
+                  <th style={{ textAlign: 'right' }}>Total Bill</th>
                   <th>Salesman</th>
                 </tr>
               </thead>
               <tbody>
-                {(report?.productDispatches || []).length === 0 ? (
-                  <tr><td colSpan={9} style={{ textAlign: 'center', padding: '20px', color: '#64748b' }}>No product dispatches found for selected filter.</td></tr>
+                {groupedDispatches.length === 0 ? (
+                  <tr><td colSpan={7} style={{ textAlign: 'center', padding: '20px', color: '#64748b' }}>No product dispatches found for selected filter.</td></tr>
                 ) : (
-                  report.productDispatches.map((d: any) => (
-                    <tr key={d.id}>
-                      <td className="font-mono" style={{ fontWeight: 700, color: '#d97706' }}>{d.invoiceNumber}</td>
-                      <td><span className={`badge ${d.channel === 'COUNTER' ? 'badge-success' : 'badge-info'}`}>{d.channel}</span></td>
-                      <td><span className={`badge ${d.paymentStatus === 'CREDIT' ? 'badge-warning' : 'badge-success'}`}>{d.paymentStatus}</span></td>
-                      <td style={{ fontWeight: 600 }}>{d.customerName}</td>
-                      <td><strong>{d.productName}</strong> <span style={{ fontSize: '0.7rem', color: '#64748b' }}>({d.sku})</span></td>
-                      <td style={{ textAlign: 'center', fontWeight: 700 }}>{d.quantity} {d.unitSymbol}</td>
-                      <td style={{ textAlign: 'right' }}>Rs. {Number(d.unitPrice).toLocaleString()}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 800 }}>Rs. {Number(d.totalPrice).toLocaleString()}</td>
-                      <td>{d.salesmanName}</td>
-                    </tr>
-                  ))
+                  groupedDispatches.map((inv) => {
+                    const isOpen = expandedInvoices.has(inv.invoiceNumber);
+                    return (
+                      <React.Fragment key={inv.invoiceNumber}>
+                        <tr
+                          onClick={() => toggleInvoiceExpand(inv.invoiceNumber)}
+                          style={{ cursor: 'pointer', backgroundColor: isOpen ? '#f8fafc' : undefined }}
+                        >
+                          <td className="font-mono" style={{ fontWeight: 700, color: '#d97706', whiteSpace: 'nowrap' }}>
+                            {inv.invoiceNumber}
+                          </td>
+                          <td>
+                            <span className={`badge ${inv.channel === 'COUNTER' ? 'badge-success' : 'badge-info'}`}>
+                              {inv.channel}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`badge ${inv.paymentStatus === 'CREDIT' ? 'badge-warning' : 'badge-success'}`}>
+                              {inv.paymentStatus}
+                            </span>
+                          </td>
+                          <td style={{ fontWeight: 600 }}>{inv.customerName}</td>
+                          <td>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleInvoiceExpand(inv.invoiceNumber);
+                              }}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                backgroundColor: isOpen ? '#dbeafe' : '#f1f5f9',
+                                color: isOpen ? '#1d4ed8' : '#0f172a',
+                                border: `1px solid ${isOpen ? '#93c5fd' : '#cbd5e1'}`,
+                                borderRadius: '6px',
+                                padding: '4px 10px',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                              {inv.items.length} {inv.items.length === 1 ? 'Product' : 'Products'}
+                            </button>
+                          </td>
+                          <td style={{ textAlign: 'right', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                            Rs. {Math.round(inv.totalAmount).toLocaleString()}
+                          </td>
+                          <td>{inv.salesmanName}</td>
+                        </tr>
+                        {isOpen && (
+                          <tr style={{ backgroundColor: '#f8fafc' }}>
+                            <td colSpan={7} style={{ padding: '8px 16px 12px 28px' }}>
+                              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+                                <thead>
+                                  <tr style={{ backgroundColor: '#f1f5f9', color: '#475569' }}>
+                                    <th style={{ textAlign: 'left', padding: '6px 10px' }}>Product</th>
+                                    <th style={{ textAlign: 'center', padding: '6px 10px' }}>Qty</th>
+                                    <th style={{ textAlign: 'right', padding: '6px 10px' }}>Rate</th>
+                                    <th style={{ textAlign: 'right', padding: '6px 10px' }}>Total</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {inv.items.map((it: any) => (
+                                    <tr key={it.id} style={{ borderTop: '1px solid #e2e8f0' }}>
+                                      <td style={{ padding: '6px 10px' }}>
+                                        <strong>{it.productName}</strong>{' '}
+                                        {it.sku ? <span style={{ fontSize: '0.68rem', color: '#64748b' }}>({it.sku})</span> : null}
+                                      </td>
+                                      <td style={{ textAlign: 'center', padding: '6px 10px', fontWeight: 700 }}>
+                                        {it.quantity} {it.unitSymbol}
+                                      </td>
+                                      <td style={{ textAlign: 'right', padding: '6px 10px' }}>
+                                        Rs. {Number(it.unitPrice).toLocaleString()}
+                                      </td>
+                                      <td style={{ textAlign: 'right', padding: '6px 10px', fontWeight: 800 }}>
+                                        Rs. {Number(it.totalPrice).toLocaleString()}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })
                 )}
               </tbody>
             </table>

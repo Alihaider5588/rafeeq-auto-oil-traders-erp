@@ -1,4 +1,5 @@
 import { formatDateDMY } from '../utils/dateFormat';
+import { DateTimeInputDMY } from '../components/DateTimeInputDMY';
 import '../rafiq-workspace.css';
 import { ProductScanner, useScannerEnabled } from '../components/ProductScanner';
 import React, { useEffect, useState, useRef } from 'react';
@@ -1067,12 +1068,12 @@ export const PurchasesPage: React.FC = () => {
 
                 <div className="form-group">
                   <label className="form-label">Purchase Date & Time (تاریخ / وقت)</label>
-                  <input
-                    type="datetime-local"
+                  <DateTimeInputDMY
                     className="form-control"
                     value={purchaseDate}
-                    onChange={(e) => setPurchaseDate(e.target.value)}
+                    onChange={(val) => setPurchaseDate(val)}
                     required
+                    style={{ width: '100%' }}
                   />
                 </div>
               </div>
@@ -2603,12 +2604,12 @@ export const PurchasesPage: React.FC = () => {
               <div className="modal-grid-2col">
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label" style={{ fontWeight: 700 }}>Return Date & Time (تاریخ و وقت) *</label>
-                  <input
-                    type="datetime-local"
+                  <DateTimeInputDMY
                     className="form-control"
                     value={returnDate}
-                    onChange={(e) => setReturnDate(e.target.value)}
+                    onChange={(val) => setReturnDate(val)}
                     required
+                    style={{ width: '100%' }}
                   />
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
