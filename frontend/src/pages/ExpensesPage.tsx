@@ -1,5 +1,6 @@
 import { formatDateDMY } from '../utils/dateFormat';
 import { DateTimeInputDMY } from '../components/DateTimeInputDMY';
+import { DateInputDMY } from '../components/DateInputDMY';
 import '../rafiq-workspace.css';
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
@@ -315,25 +316,23 @@ export const ExpensesPage: React.FC = () => {
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 140px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 155px', minWidth: 0 }}>
             <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b', flexShrink: 0 }}>From:</span>
-            <input
-              type="date"
+            <DateInputDMY
               value={startDate}
-              onChange={e => setStartDate(e.target.value)}
+              onChange={setStartDate}
               className="form-control"
-              style={{ padding: '7px 10px', minWidth: 0, width: '100%' }}
+              style={{ padding: '7px 10px', width: '100%', minWidth: '132px', height: '36px', fontSize: '0.84rem', fontWeight: 600 }}
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 140px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 155px', minWidth: 0 }}>
             <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b', flexShrink: 0 }}>To:</span>
-            <input
-              type="date"
+            <DateInputDMY
               value={endDate}
-              onChange={e => setEndDate(e.target.value)}
+              onChange={setEndDate}
               className="form-control"
-              style={{ padding: '7px 10px', minWidth: 0, width: '100%' }}
+              style={{ padding: '7px 10px', width: '100%', minWidth: '132px', height: '36px', fontSize: '0.84rem', fontWeight: 600 }}
             />
           </div>
 

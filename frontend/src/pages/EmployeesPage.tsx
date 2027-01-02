@@ -1,4 +1,5 @@
 import { formatDateDMY } from '../utils/dateFormat';
+import { DateInputDMY } from '../components/DateInputDMY';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
@@ -690,15 +691,15 @@ export const EmployeesPage: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px', backgroundColor: '#ffffff', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                 <Calendar size={18} color="#d97706" />
                 <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>Select Attendance Date:</span>
-                <input
-                  type="date"
+                <DateInputDMY
                   value={attendanceDate}
-                  onChange={(e) => setAttendanceDate(e.target.value)}
+                  onChange={(val) => setAttendanceDate(val)}
                   style={{
                     padding: '8px 12px',
                     borderRadius: '6px',
                     border: '1px solid #cbd5e1',
                     fontSize: '0.9rem',
+                    width: 'auto',
                   }}
                 />
               </div>

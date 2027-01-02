@@ -1,4 +1,5 @@
 import { formatDateDMY } from '../utils/dateFormat';
+import { DateInputDMY } from '../components/DateInputDMY';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
@@ -802,22 +803,20 @@ export const ReportsPage: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>From:</span>
-                  <input
-                    type="date"
+                  <DateInputDMY
                     className="form-control"
-                    style={{ padding: '6px 10px', fontSize: '0.82rem' }}
+                    style={{ padding: '6px 10px', fontSize: '0.82rem', width: '142px' }}
                     value={customStartDate}
-                    onChange={(e) => setCustomStartDate(e.target.value)}
+                    onChange={(val) => setCustomStartDate(val)}
                   />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>To:</span>
-                  <input
-                    type="date"
+                  <DateInputDMY
                     className="form-control"
-                    style={{ padding: '6px 10px', fontSize: '0.82rem' }}
+                    style={{ padding: '6px 10px', fontSize: '0.82rem', width: '142px' }}
                     value={customEndDate}
-                    onChange={(e) => setCustomEndDate(e.target.value)}
+                    onChange={(val) => setCustomEndDate(val)}
                   />
                 </div>
               </div>

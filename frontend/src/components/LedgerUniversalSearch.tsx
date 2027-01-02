@@ -5,6 +5,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import api from '../services/api';
 import { ExportDropdown } from './ExportDropdown';
+import { DateInputDMY } from './DateInputDMY';
 import { exportDatasetToExcel, exportDatasetToWord, MultiFormatExportDataset } from '../utils/multiFormatExport';
 import { COMPANY_HEADER } from '../utils/pdfExportUtils';
 
@@ -515,22 +516,20 @@ export const LedgerUniversalSearch: React.FC<LedgerUniversalSearchProps> = ({
           </div>
           <div style={{ flex: '0 1 165px', minWidth: '140px' }}>
             <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: '#63748a', marginBottom: '3px' }}>From Date</label>
-            <input
-              type="date"
+            <DateInputDMY
               className="form-control"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              style={{ height: '34px', fontSize: '0.8rem' }}
+              onChange={setStartDate}
+              style={{ height: '34px', fontSize: '0.8rem', width: '100%' }}
             />
           </div>
           <div style={{ flex: '0 1 165px', minWidth: '140px' }}>
             <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: '#63748a', marginBottom: '3px' }}>To Date</label>
-            <input
-              type="date"
+            <DateInputDMY
               className="form-control"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              style={{ height: '34px', fontSize: '0.8rem' }}
+              onChange={setEndDate}
+              style={{ height: '34px', fontSize: '0.8rem', width: '100%' }}
             />
           </div>
         </div>

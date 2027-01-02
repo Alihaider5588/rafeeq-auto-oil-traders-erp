@@ -1,3 +1,4 @@
+import { DateInputDMY } from '../components/DateInputDMY';
 import { DateTimeInputDMY } from '../components/DateTimeInputDMY';
 import { formatDateDMY } from '../utils/dateFormat';
 import '../rafiq-workspace.css';
@@ -2213,30 +2214,28 @@ export const LedgersPage: React.FC = () => {
             {/* Date From */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b' }}>From:</span>
-              <input
-                type="date"
+              <DateInputDMY
                 className="form-control"
                 value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
-                  loadLedger(selectedEntityId, e.target.value, endDate);
+                onChange={(val) => {
+                  setStartDate(val);
+                  loadLedger(selectedEntityId, val, endDate);
                 }}
-                style={{ width: '135px', height: '36px', fontSize: '0.8rem' }}
+                style={{ width: '142px', height: '36px', fontSize: '0.8rem' }}
               />
             </div>
 
             {/* Date To */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b' }}>To:</span>
-              <input
-                type="date"
+              <DateInputDMY
                 className="form-control"
                 value={endDate}
-                onChange={(e) => {
-                  setEndDate(e.target.value);
-                  loadLedger(selectedEntityId, startDate, e.target.value);
+                onChange={(val) => {
+                  setEndDate(val);
+                  loadLedger(selectedEntityId, startDate, val);
                 }}
-                style={{ width: '135px', height: '36px', fontSize: '0.8rem' }}
+                style={{ width: '142px', height: '36px', fontSize: '0.8rem' }}
               />
             </div>
 

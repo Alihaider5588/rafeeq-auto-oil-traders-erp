@@ -1,5 +1,6 @@
 import { formatDateDMY } from '../utils/dateFormat';
 import { DateTimeInputDMY } from '../components/DateTimeInputDMY';
+import { DateInputDMY } from '../components/DateInputDMY';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState, useRef } from 'react';
 import api from '../services/api';
@@ -863,32 +864,30 @@ export const SalesListPage: React.FC = () => {
             {/* Date Range: From */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b' }}>From:</span>
-              <input
-                type="date"
+              <DateInputDMY
                 className="form-control"
                 value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
+                onChange={(val) => {
+                  setStartDate(val);
                   setCurrentPage(1);
-                  fetchSales(1, limit, search, filterSaleType, filterStatus, e.target.value, endDate);
+                  fetchSales(1, limit, search, filterSaleType, filterStatus, val, endDate);
                 }}
-                style={{ width: 'auto', height: '38px', fontSize: '0.85rem' }}
+                style={{ width: '142px', height: '38px', fontSize: '0.85rem' }}
               />
             </div>
 
             {/* Date Range: To */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b' }}>To:</span>
-              <input
-                type="date"
+              <DateInputDMY
                 className="form-control"
                 value={endDate}
-                onChange={(e) => {
-                  setEndDate(e.target.value);
+                onChange={(val) => {
+                  setEndDate(val);
                   setCurrentPage(1);
-                  fetchSales(1, limit, search, filterSaleType, filterStatus, startDate, e.target.value);
+                  fetchSales(1, limit, search, filterSaleType, filterStatus, startDate, val);
                 }}
-                style={{ width: 'auto', height: '38px', fontSize: '0.85rem' }}
+                style={{ width: '142px', height: '38px', fontSize: '0.85rem' }}
               />
             </div>
 

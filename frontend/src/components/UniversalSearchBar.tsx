@@ -1,4 +1,5 @@
 import { formatDateDMY } from '../utils/dateFormat';
+import { DateInputDMY } from './DateInputDMY';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
@@ -306,13 +307,13 @@ export const UniversalSearchBar: React.FC<UniversalSearchBarProps> = ({
               <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 600, color: '#475569', marginBottom: '2px' }}>
                 <Calendar size={10} style={{ verticalAlign: 'middle' }} /> From Date
               </label>
-              <input type="date" className="form-control" value={startDate} onChange={(e) => setStartDate(e.target.value)} style={{ height: '34px', fontSize: '0.8rem' }} />
+              <DateInputDMY className="form-control" value={startDate} onChange={setStartDate} style={{ height: '34px', fontSize: '0.8rem', width: '100%' }} />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 600, color: '#475569', marginBottom: '2px' }}>
                 <Calendar size={10} style={{ verticalAlign: 'middle' }} /> To Date
               </label>
-              <input type="date" className="form-control" value={endDate} onChange={(e) => setEndDate(e.target.value)} style={{ height: '34px', fontSize: '0.8rem' }} />
+              <DateInputDMY className="form-control" value={endDate} onChange={setEndDate} style={{ height: '34px', fontSize: '0.8rem', width: '100%' }} />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 600, color: '#475569', marginBottom: '2px' }}>Channel</label>

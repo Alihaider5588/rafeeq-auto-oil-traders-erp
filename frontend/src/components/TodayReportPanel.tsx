@@ -4,6 +4,7 @@ import { RefreshCw, Search, BarChart3, Calendar, ChevronDown, ChevronRight } fro
 import { exportTodayActivityReportPDF, buildTodayActivityDataset } from '../utils/dailyReportsPdf';
 import { exportDatasetToExcel, exportDatasetToWord } from '../utils/multiFormatExport';
 import { ExportDropdown } from './ExportDropdown';
+import { DateInputDMY } from './DateInputDMY';
 
 const getTodayYmd = () => {
   const now = new Date();
@@ -154,17 +155,17 @@ export const TodayReportPanel: React.FC = () => {
 
       {/* Filters Toolbar */}
       <div style={{ padding: '12px 16px', backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'end' }}>
-        <div style={{ flex: '0 1 140px', minWidth: 0 }}>
+        <div style={{ flex: '0 1 155px', minWidth: '140px' }}>
           <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>
             <Calendar size={11} style={{ verticalAlign: 'middle' }} /> From Date
           </label>
-          <input type="date" className="form-control" value={startDate} onChange={(e) => setStartDate(e.target.value)} style={{ height: '36px', fontSize: '0.82rem' }} />
+          <DateInputDMY className="form-control" value={startDate} onChange={setStartDate} style={{ height: '36px', fontSize: '0.82rem', width: '100%' }} />
         </div>
-        <div style={{ flex: '0 1 140px', minWidth: 0 }}>
+        <div style={{ flex: '0 1 155px', minWidth: '140px' }}>
           <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>
             <Calendar size={11} style={{ verticalAlign: 'middle' }} /> To Date
           </label>
-          <input type="date" className="form-control" value={endDate} onChange={(e) => setEndDate(e.target.value)} style={{ height: '36px', fontSize: '0.82rem' }} />
+          <DateInputDMY className="form-control" value={endDate} onChange={setEndDate} style={{ height: '36px', fontSize: '0.82rem', width: '100%' }} />
         </div>
         <div style={{ flex: '0 1 175px', minWidth: '150px' }}>
           <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>

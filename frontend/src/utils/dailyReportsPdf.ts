@@ -55,7 +55,7 @@ export const exportDailyCashFlowPDF = (
   filterLabel: string = 'ALL TRANSACTIONS'
 ) => {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const dateLabel = todaySummary?.date || new Date().toISOString().slice(0, 10);
+  const dateLabel = todaySummary?.date ? formatDateDMY(todaySummary.date) : formatDateDMY(new Date());
   drawBanner(doc, `Daily Ledger Cash In / Out Report (${dateLabel})`, `Filter: ${filterLabel}`);
 
   const totalIn = transactions.filter((t) => t.direction === 'IN').reduce((s, t) => s + Number(t.amount || 0), 0);
@@ -136,7 +136,7 @@ export const exportDailyCashFlowPDF = (
 
 export const exportTodayActivityReportPDF = (report: any) => {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const rangeText = report.fromDate === report.toDate ? report.fromDate : `${report.fromDate} to ${report.toDate}`;
+  const rangeText = report.fromDate === report.toDate ? formatDateDMY(report.fromDate) : `${formatDateDMY(report.fromDate)} to ${formatDateDMY(report.toDate)}`;
   const filterText = `Channel: ${report.filters?.channel || 'ALL'} | Pay: ${report.filters?.paymentType || 'ALL'}${report.filters?.search ? ` | Search: "${report.filters.search}"` : ''}`;
 
   drawBanner(doc, `Operator Daily Detailed Report (${rangeText})`, filterText);
@@ -320,7 +320,7 @@ export const buildDailyCashFlowDataset = (
   transactions: any[],
   filterLabel: string = 'ALL TRANSACTIONS'
 ): MultiFormatExportDataset => {
-  const dateLabel = todaySummary?.date || new Date().toISOString().slice(0, 10);
+  const dateLabel = todaySummary?.date ? formatDateDMY(todaySummary.date) : formatDateDMY(new Date());
   const totalIn = transactions.filter((t) => t.direction === 'IN').reduce((s, t) => s + Number(t.amount || 0), 0);
   const totalOut = transactions.filter((t) => t.direction === 'OUT').reduce((s, t) => s + Number(t.amount || 0), 0);
 
@@ -363,14 +363,14 @@ export const buildDailyCashFlowDataset = (
 };
 
 export const buildTodayActivityDataset = (report: any): MultiFormatExportDataset => {
-  const rangeText = report.fromDate === report.toDate ? report.fromDate : `${report.fromDate}_to_${report.toDate}`;
+  const rangeText = report.fromDate === report.toDate ? formatDateDMY(report.fromDate) : `${formatDateDMY(report.fromDate)}_to_${formatDateDMY(report.toDate)}`;
   const filterText = `Channel: ${report.filters?.channel || 'ALL'} | Pay: ${report.filters?.paymentType || 'ALL'}${report.filters?.search ? ` | Search: ${report.filters.search}` : ''}`;
   const s = report.summary || {};
   const cb = s.channelBreakdown || {};
 
   return {
     fileBaseName: `Rafiq_Traders_Daily_Report_${rangeText}`,
-    title: `Operator Daily Detailed Report (${report.fromDate}${report.fromDate !== report.toDate ? ` to ${report.toDate}` : ''})`,
+    title: `Operator Daily Detailed Report (${formatDateDMY(report.fromDate)}${report.fromDate !== report.toDate ? ` to ${formatDateDMY(report.toDate)}` : ''})`,
     filtersText: filterText,
     orientation: 'landscape',
     sheets: [

@@ -1,4 +1,5 @@
 import { formatDateDMY } from '../utils/dateFormat';
+import { DateInputDMY } from '../components/DateInputDMY';
 import '../rafiq-workspace.css';
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
@@ -722,12 +723,11 @@ export const DeliveryManagementPage: React.FC = () => {
               ))}
             </select>
 
-            <input
-              type="date"
+            <DateInputDMY
               className="form-control"
-              style={{ maxWidth: '160px' }}
+              style={{ maxWidth: '165px', width: '148px' }}
               value={filterDate}
-              onChange={(e) => setFilterDate(e.target.value)}
+              onChange={(val) => setFilterDate(val)}
             />
 
             <button

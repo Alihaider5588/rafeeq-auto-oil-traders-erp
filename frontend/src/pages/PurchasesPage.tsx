@@ -1,5 +1,6 @@
 import { formatDateDMY } from '../utils/dateFormat';
 import { DateTimeInputDMY } from '../components/DateTimeInputDMY';
+import { DateInputDMY } from '../components/DateInputDMY';
 import '../rafiq-workspace.css';
 import { ProductScanner, useScannerEnabled } from '../components/ProductScanner';
 import React, { useEffect, useState, useRef } from 'react';
@@ -723,24 +724,22 @@ export const PurchasesPage: React.FC = () => {
           {/* Date Range: From */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b' }}>From:</span>
-            <input
-              type="date"
+            <DateInputDMY
               className="form-control"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              style={{ width: 'auto', height: '38px', fontSize: '0.85rem' }}
+              onChange={(val) => setStartDate(val)}
+              style={{ width: '142px', height: '38px', fontSize: '0.85rem' }}
             />
           </div>
 
           {/* Date Range: To */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b' }}>To:</span>
-            <input
-              type="date"
+            <DateInputDMY
               className="form-control"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              style={{ width: 'auto', height: '38px', fontSize: '0.85rem' }}
+              onChange={(val) => setEndDate(val)}
+              style={{ width: '142px', height: '38px', fontSize: '0.85rem' }}
             />
           </div>
 
